@@ -5,7 +5,7 @@
  * they can name who added a find (public responses never do). No emails.
  */
 import * as db from '../schemas/schemas.js';
-import { AdminUnavailableError, PinsQueryError, UsersQueryError } from '../schemas/errors.js';
+import { PinsQueryError, UsersQueryError } from '../schemas/errors.js';
 
 const notFound = (res) => res.status(404).json({ success: false, message: 'Not found' });
 
@@ -24,9 +24,6 @@ export async function requireAdmin(req, res, next) {
 
 function sendAdminError(res, error, label) {
   if (res.headersSent) return undefined;
-  if (error instanceof AdminUnavailableError) {
-    return res.status(503).json({ success: false, message: 'The command center needs the Postgres database.' });
-  }
   if (error instanceof PinsQueryError || error instanceof UsersQueryError) {
     console.error(`${label} database failure:`, error.cause || error.message);
     return res.status(503).json({ success: false, message: 'The database is unavailable. Try again in a moment.' });

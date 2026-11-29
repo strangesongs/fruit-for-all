@@ -19,7 +19,7 @@ Live at **[fruitforall.app](https://fruitforall.app)** &nbsp;·&nbsp; questions?
 |---|---|
 | Frontend | React (class components), React-Leaflet, esbuild |
 | Backend | Node.js, Express 4 |
-| Database | AWS DynamoDB |
+| Database | Postgres + PostGIS (Railway), raw `pg` |
 | Auth | JWT 7-day, bcrypt |
 | Email | Resend |
 | Hosting | Railway |
@@ -28,7 +28,7 @@ Live at **[fruitforall.app](https://fruitforall.app)** &nbsp;·&nbsp; questions?
 
 | Doc | What it’s for |
 |-----|----------------|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the app and API fit together, DynamoDB model, PWA |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the app and API fit together, data model, PWA |
 | [docs/SECURITY.md](docs/SECURITY.md) | Reporting vulnerabilities, threat surface, operations |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to develop, test, and open PRs |
 | [docs/README.md](docs/README.md) | Index of all of the above |
@@ -37,8 +37,8 @@ Live at **[fruitforall.app](https://fruitforall.app)** &nbsp;·&nbsp; questions?
 
 ### prerequisites
 
-- Node.js 18+
-- AWS account with DynamoDB access
+- Node.js 22
+- A Postgres database with PostGIS (the dev database on Railway, or a local one)
 - (Optional) Resend API key for email features
 
 ### 1. clone and install
@@ -60,36 +60,22 @@ Edit `.env`:
 ```
 NODE_ENV=development
 JWT_SECRET=        # generate: openssl rand -base64 32
-AWS_REGION=us-west-2
-DYNAMODB_USERS_TABLE=LoquatUsers   # legacy: DYNAMODB_TABLE is still accepted as a fallback
-PINS_TABLE=LoquatPins
+DATABASE_URL=      # the dev database, never production
 REDIS_URL=         # optional — same rate limits across all Node processes
 RESEND_API_KEY=    # optional — emails skipped if absent
 APP_URL=http://localhost:3000
 ADMIN_EMAIL=       # optional
 ```
 
-### 3. AWS credentials
+### 3. database
 
 ```sh
-aws configure
+npm run db:migrate   # applies server/db/migrations/ to DATABASE_URL (prints the host first)
 ```
-
-Or set `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in `.env`.  
-The IAM user needs DynamoDB read/write access on both tables.
-
-### 4. DynamoDB tables
-
-Create two tables in the AWS console:
-
-| Table | Partition key |
-|---|---|
-| `LoquatUsers` | `userName` (String) — partition only |
-| `LoquatPins` | `pinId` (String) partition, `createdAt` (String) sort key — GSIs: `status-index` (`status`), `submittedBy-index` (`submittedBy`) as needed by [schemas.js](server/schemas/schemas.js) |
 
 `GET /health` returns `{ "status": "ok", "time": "…" }` for load balancers and uptime checks.
 
-### 5. run
+### 4. run
 
 ```sh
 npm run dev        # client (port 3000) + server (port 8080)
@@ -100,7 +86,7 @@ npm run build      # production build to dist/
 
 - **Rate limits** — In-memory by default. Set `REDIS_URL` (e.g. Upstash or Redis on Railway) so all replicas share the same per-IP counters for auth, create-pin, and public `GET /api/pins/public`.
 - **Stadia + OSM tiles** — The app uses Stadia-served tiles; traffic scales with **map drags and zooms**, not with your API. Monitor Stadia (or your tile provider) quotas and plan for a fallback or self-hosted tiles if usage grows.
-- **DynamoDB** — `getAllPins` uses **Query** on the status GSI, not a full table scan. `getPinById` uses **Query** on the `pinId` partition.
+- **Postgres** — map boxes use the spatial index on `pins` (`002_pins_box_index.sql`); one pool per process (`PG_POOL_MAX`, default 10).
 
 ## project structure
 
@@ -108,8 +94,8 @@ npm run build      # production build to dist/
 server.js
 server/
   controllers/        # index.js, auth.js, pinsController.js
-  schemas/            # users.js, pins.js, zone.js, validation.js, errors.js, schemas.js (re-exports)
-  db/dynamo.js
+  schemas/            # pg/users.js, pg/pins.js, pg/admin.js, zone.js, validation.js, errors.js, schemas.js (re-exports)
+  db/                 # postgres.js (pool), migrate.js, migrations/NNN_*.sql
   utils/html.js, utils/profanity.js
 client/
   index.js            # esbuild entry

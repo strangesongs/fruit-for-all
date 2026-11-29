@@ -1,3 +1,5 @@
+> **History.** This was the runbook for the Oct 2026 move. PR 5 (Nov 2026) removed the DynamoDB code and the scripts it uses (`dynamo-to-pg.mjs`, `pg-to-dynamo.mjs`, `npm run db:check`); they're in git history before that PR.
+
 # Postgres cutover runbook
 
 **Done Oct 25, 2026, ~6:30 pm PT.** Production runs on `ffa-production` (`DATA_STORE=postgres`). Sections 4 (rollback) and 5 (after) still apply.

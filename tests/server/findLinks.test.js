@@ -1,36 +1,42 @@
 // A link per find (/find/:id, GET /api/pins/:id) and reports (POST /api/pins/:id/report).
-// DynamoDB is replaced by a stub on the shared client, so nothing leaves the process.
-import { test, describe, beforeEach } from 'node:test';
+// The Postgres pool is a stand-in (fakePool.js), so nothing leaves the process.
+import { test, describe, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { dynamoClient } from '../../server/db/dynamo.js';
+import { installFakePool, removeFakePool } from './fakePool.js';
 import * as db from '../../server/schemas/schemas.js';
 import { getPublicPin, reportPin, makeFindPage, toPublicPin } from '../../server/controllers/pinsController.js';
 import { findPageHtml } from '../../server/utils/findPage.js';
 import { createMemoryDedupStore } from '../../server/utils/confirmDedup.js';
 
 const ID = '3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c';
-const ITEM = {
-  pinId: { S: ID },
-  createdAt: { S: '2026-10-01T00:00:00.000Z' },
-  coordinates: { S: JSON.stringify({ lat: 34.06, lng: -118.29 }) },
-  fruitType: { S: 'fig' },
-  fruitTypeDisplay: { S: 'Fig' },
-  notes: { S: 'over the <b>alley</b> fence' },
-  submittedBy: { S: 'ana' },
-  status: { S: 'active' },
-  zone: { N: '10' },
-  reportCount: { N: '2' },
-  reports: { L: [] },
+// A pins row as server/schemas/pg/pins.js selects it.
+const ROW = {
+  pin_id: ID,
+  created_at: '2026-10-01T00:00:00.000Z',
+  updated_at: null,
+  lat: 34.06,
+  lng: -118.29,
+  fruit_type: 'fig',
+  fruit_type_display: 'Fig',
+  notes: 'over the <b>alley</b> fence',
+  submitted_by: 'ana',
+  status: 'active',
+  zone: 10,
+  confirmed: [],
+  report_count: 2,
 };
 
+let pool;
 let calls;
-let answer; // (command) => result, or throws
+let answer; // (sql text) => result, or throws
 beforeEach(() => {
-  calls = [];
-  answer = () => ({ Items: [ITEM] });
-  dynamoClient.send = async (cmd) => { calls.push(cmd); return answer(cmd); };
+  pool = installFakePool();
+  calls = pool.calls;
+  answer = () => ({ rows: [ROW] });
+  pool.answer = (text, params) => answer(text, params);
 });
+after(removeFakePool);
 
 function fakeRes() {
   const res = {
@@ -77,7 +83,7 @@ describe('GET /api/pins/:pinId', () => {
     assert.equal(res.body.pin.reports, undefined);
   });
   test('404 for a missing find or a malformed id (no database call)', async () => {
-    answer = () => ({ Items: [] });
+    answer = () => ({ rows: [] });
     let res = fakeRes();
     await getPublicPin({ params: { pinId: ID } }, res);
     assert.equal(res.statusCode, 404);
@@ -88,7 +94,7 @@ describe('GET /api/pins/:pinId', () => {
     assert.equal(calls.length, 0);
   });
   test('a database failure is 503, not "no such find"', async () => {
-    answer = () => { throw new Error('dynamo down'); };
+    answer = () => { throw new Error('database down'); };
     const res = fakeRes();
     const err = console.error; console.error = () => {};
     try { await getPublicPin({ params: { pinId: ID } }, res); } finally { console.error = err; }
@@ -114,14 +120,14 @@ describe('GET /find/:pinId', () => {
     assert.equal((res.body.match(/og:title/g) || []).length, 1);
   });
   test('a find that is gone: the plain app with a 404', async () => {
-    answer = () => ({ Items: [] });
+    answer = () => ({ rows: [] });
     const res = fakeRes();
     await page({ params: { pinId: ID } }, res);
     assert.equal(res.statusCode, 404);
     assert.equal(res.body, TEMPLATE);
   });
   test('the database is down: the plain app (200), which then asks for the find itself', async () => {
-    answer = () => { throw new Error('dynamo down'); };
+    answer = () => { throw new Error('database down'); };
     const res = fakeRes();
     const err = console.error; console.error = () => {};
     try { await page({ params: { pinId: ID } }, res); } finally { console.error = err; }
@@ -142,13 +148,9 @@ describe('POST /api/pins/:pinId/report', () => {
     await reportPin(req({ reason: 'gone', note: 'cut down' }, store), res);
     assert.equal(res.statusCode, 200);
     assert.deepEqual(res.body, { success: true });
-    const update = calls.find((c) => c.constructor.name === 'UpdateItemCommand');
-    assert.ok(update, 'an UpdateItem was sent');
-    const v = update.input.ExpressionAttributeValues;
-    assert.equal(v[':new'].L[0].M.reason.S, 'gone');
-    assert.equal(v[':new'].L[0].M.note.S, 'cut down');
-    assert.match(update.input.UpdateExpression, /ADD reportCount :one/);
-    assert.match(update.input.ConditionExpression, /size\(reports\) < :max/);
+    const insert = calls.find((c) => c.text.startsWith('insert into pin_reports'));
+    assert.ok(insert, 'the report was stored');
+    assert.deepEqual(insert.params, [ID, 'gone', 'cut down']);
   });
   test('one per find per IP per day', async () => {
     const store = createMemoryDedupStore();
@@ -166,23 +168,23 @@ describe('POST /api/pins/:pinId/report', () => {
     assert.equal(res.statusCode, 400);
     assert.equal(calls.length, 0);
   });
-  test('a full list still answers ok (the email still goes)', async () => {
-    answer = (cmd) => {
-      if (cmd.constructor.name === 'UpdateItemCommand') {
-        const e = new Error('full'); e.name = 'ConditionalCheckFailedException'; throw e;
+  test('a find deleted between the read and the report still answers ok', async () => {
+    answer = (text) => {
+      if (text.startsWith('insert into pin_reports')) {
+        const e = new Error('gone'); e.code = '23503'; throw e;
       }
-      return { Items: [ITEM] };
+      return { rows: [ROW] };
     };
     const res = fakeRes();
     await reportPin(req({ reason: 'gone' }, createMemoryDedupStore()), res);
     assert.equal(res.statusCode, 200);
   });
   test('no such find: 404; database down: 503', async () => {
-    answer = () => ({ Items: [] });
+    answer = () => ({ rows: [] });
     let res = fakeRes();
     await reportPin(req({ reason: 'gone' }, createMemoryDedupStore()), res);
     assert.equal(res.statusCode, 404);
-    answer = () => { throw new Error('dynamo down'); };
+    answer = () => { throw new Error('database down'); };
     res = fakeRes();
     const err = console.error; console.error = () => {};
     try { await reportPin(req({ reason: 'gone' }, createMemoryDedupStore()), res); } finally { console.error = err; }

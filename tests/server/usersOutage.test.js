@@ -1,7 +1,6 @@
 import { test, describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import bcrypt from 'bcrypt';
-import { dynamoClient } from '../../server/db/dynamo.js';
 import {
   getUser,
   getUserByEmail,
@@ -9,29 +8,22 @@ import {
   verifyUser,
   createUser,
   requestPasswordReset,
-} from '../../server/schemas/users.js';
+} from '../../server/schemas/pg/users.js';
 import { UserError, UsersQueryError, publicMessage } from '../../server/schemas/errors.js';
+import { installFakePool, removeFakePool, outage } from './fakePool.js';
 
-// Stub the shared DynamoDB client: `answer(command)` returns a result or throws.
-// No request ever leaves the process.
-const realSend = dynamoClient.send;
+// A stand-in pool: `db.answer(text)` returns rows or throws. Nothing leaves the process.
 const realError = console.error;
-let answer;
-const outage = () => {
-  throw new Error('connect ECONNREFUSED 127.0.0.1:9');
-};
-
+let db;
 beforeEach(() => {
-  answer = outage;
-  dynamoClient.send = async (command) => answer(command);
+  db = installFakePool();
+  db.answer = outage;
   console.error = () => {}; // the schema layer logs each failure; expected here
 });
 afterEach(() => {
-  dynamoClient.send = realSend;
+  removeFakePool();
   console.error = realError;
 });
-
-const name = (command) => command.constructor.name;
 
 describe('users table outage', () => {
   test('getUser, getUserByEmail and saveUser throw UsersQueryError', async () => {
@@ -41,9 +33,8 @@ describe('users table outage', () => {
   });
 
   test('a missing user is still null, not an error', async () => {
-    answer = () => ({});
+    db.answer = () => ({ rows: [] });
     assert.equal(await getUser('nobody'), null);
-    answer = () => ({ Items: [] });
     assert.equal(await getUserByEmail('nobody@example.com'), null);
   });
 
@@ -56,19 +47,14 @@ describe('users table outage', () => {
 
   test('login still succeeds when only the last-login save fails', async () => {
     const passwordHash = await bcrypt.hash('Longenough1!', 4);
-    answer = (command) => {
-      if (name(command) === 'GetItemCommand') {
-        return { Item: { userName: { S: 'someone' }, passwordHash: { S: passwordHash } } };
-      }
-      return outage();
-    };
+    db.answer = (text) =>
+      text.startsWith('select') ? { rows: [{ user_name: 'someone', password_hash: passwordHash }] } : outage();
     const user = await verifyUser('someone', 'Longenough1!');
     assert.equal(user.userName, 'someone');
     assert.equal(user.passwordHash, undefined);
   });
 
-  test('registration stops if the duplicate-email check cannot run', async () => {
-    answer = (command) => (name(command) === 'GetItemCommand' ? {} : outage());
+  test('registration during an outage is an error, not an account', async () => {
     await assert.rejects(
       createUser({ userName: 'newperson', email: 'new@example.com', password: 'Longenough1!' }),
       UsersQueryError,
@@ -76,10 +62,8 @@ describe('users table outage', () => {
   });
 
   test('a reset token that cannot be saved is an error, not a sent link', async () => {
-    answer = (command) =>
-      name(command) === 'ScanCommand'
-        ? { Items: [{ userName: { S: 'someone' }, email: { S: 'a@example.com' } }] }
-        : outage();
+    db.answer = (text) =>
+      text.startsWith('select') ? { rows: [{ user_name: 'someone', email: 'a@example.com' }] } : outage();
     await assert.rejects(requestPasswordReset('a@example.com'), UsersQueryError);
   });
 });

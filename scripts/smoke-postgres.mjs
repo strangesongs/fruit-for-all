@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // End-to-end check of the API on Postgres: starts the real server with
-// DATA_STORE=postgres against DATABASE_URL and walks sign-up → add a find →
+// against DATABASE_URL and walks sign-up → add a find →
 // map box → share page → still good → report → edit → command center → delete
 // over HTTP.
 //
@@ -86,7 +86,7 @@ try {
   await db.connect();
   console.log(`[smoke] ${describeDatabaseUrl(url)}`);
   server = spawn(process.execPath, ['server.js'], {
-    env: { ...process.env, DATA_STORE: 'postgres', PORT, NODE_ENV: 'test', JWT_SECRET: process.env.JWT_SECRET || `smoke-${tag}` },
+    env: { ...process.env, PORT, NODE_ENV: 'test', JWT_SECRET: process.env.JWT_SECRET || `smoke-${tag}` },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let serverLog = '';

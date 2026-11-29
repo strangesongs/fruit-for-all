@@ -11,7 +11,7 @@ Thanks for your interest. This is a community project and all contributions are 
 
 ## development setup
 
-See [README.md](README.md) for full setup instructions. The server is organized as `server/controllers` (HTTP: `auth.js`, `pinsController.js`, `index.js`), `server/schemas` (DynamoDB: `users.js`, `pins.js`, …), and `server/utils`. For more, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/SECURITY.md](docs/SECURITY.md).
+See [README.md](README.md) for full setup instructions. The server is organized as `server/controllers` (HTTP: `auth.js`, `pinsController.js`, `index.js`), `server/schemas` (Postgres: `pg/users.js`, `pg/pins.js`, …), and `server/utils`. For more, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/SECURITY.md](docs/SECURITY.md).
 
 ## running the tests
 

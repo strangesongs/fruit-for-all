@@ -13,7 +13,7 @@ npm start        # node server.js — serves dist/ + /api
 npm test         # node --test tests/server/*.test.js tests/client/*.test.js
 ```
 
-- **Trying a branch on a phone without production:** `npm run build && npm run preview` serves `dist/` on :4173 with a fake in-memory API (`scripts/preview-server.mjs`): any username signs in (`admin…` = admin), sample finds appear near you, the real validation runs, nothing reaches DynamoDB. iPhone Safari only shares location over https: tunnel it (`cloudflared tunnel --url http://localhost:4173`). Tiles go through the preview server: Stadia with `STADIA_API_KEY` from `.env`, else OpenStreetMap's tiles (it logs Stadia's status once if the key is refused).
+- **Trying a branch on a phone without production:** `npm run build && npm run preview` serves `dist/` on :4173 with a fake in-memory API (`scripts/preview-server.mjs`): any username signs in (`admin…` = admin), sample finds appear near you, the real validation runs, nothing reaches a database. iPhone Safari only shares location over https: tunnel it (`cloudflared tunnel --url http://localhost:4173`). Tiles go through the preview server: Stadia with `STADIA_API_KEY` from `.env`, else OpenStreetMap's tiles (it logs Stadia's status once if the key is refused).
 
 - **Width matrix:** `npm run build && npm run test:widths` (`scripts/width-matrix.mjs`; `-- --out dir/` keeps screenshots) drives the built app in headless Chromium at 240×427, 375×667, 393×852 and 1280×800 against the preview server: the right layout tree signed out and in, no sideways scroll, no console errors, a find's popup (`/find/<id>`) on screen, above the bar and clear of the map controls, the add-a-find card on screen. CI runs it after the build and keeps the screenshots as the `width-shots` artifact. Locally it needs Chromium for Playwright (`npx playwright install chromium`).
 - The pre-commit hook (husky) runs `npm test`. CI runs tests, a build, the width matrix, and `npm audit` (warn only).
@@ -27,7 +27,7 @@ npm test         # node --test tests/server/*.test.js tests/client/*.test.js
 |---|---|
 | Client | React 18 **class components**, react-leaflet 4 / Leaflet 1.9, bundled by esbuild (no framework, no router) |
 | Server | Express 4, helmet, compression, express-rate-limit (in-memory, or Redis via `REDIS_URL`) |
-| Data | **Postgres 18 + PostGIS on Railway** since Oct 25, 2026 (`ffa-production`; `ffa-dev` for local work), raw `pg` (no ORM), schema in `server/db/migrations/`. The old DynamoDB tables (`LoquatUsers`, `LoquatPins`) are an untouched backup until late Nov 2026; the DynamoDB code still runs with `DATA_STORE=dynamo` (rollback) until PR 5 removes it |
+| Data | **Postgres 18 + PostGIS on Railway** since Oct 25, 2026 (`ffa-production`; `ffa-dev` for local work), raw `pg` (no ORM), schema in `server/db/migrations/`. The DynamoDB code was removed in Nov 2026 (PR 5); the old tables (`LoquatUsers`, `LoquatPins`) still exist in AWS, untouched, until the owner deletes them |
 | Auth | bcrypt (12 rounds) + stateless 7-day JWT stored in `localStorage` (`ffa_auth_token`, `ffa_user`) |
 | Email | Resend (optional; it's skipped if `RESEND_API_KEY` is unset) |
 | External | Stadia `stamen_terrain` tiles, ipapi.co (IP → approximate location, `/api/locate`). USDA zones come from a table in the repo (`server/data/zip-zones.csv`), not a service |
@@ -38,8 +38,8 @@ npm test         # node --test tests/server/*.test.js tests/client/*.test.js
 ```
 server.js                     Helmet/CSP, CORS, rate limiters, static + SPA catch-all, ALL route wiring
 server/controllers/           auth.js (register/login/reset, verifyToken), pinsController.js, adminController.js (/api/admin/*, requireAdmin), index.js (barrel)
-server/db/                    dynamo.js (client + table names), postgres.js (lazy pg pool), migrate.js + migrations/NNN_*.sql, dynamoImport.js (Dynamo item → row, pre-flight check)
-server/schemas/               users.js, pins.js (Dynamo access), validation.js, zone.js (USDA zone: nearest ZIP centre in server/data/zip-zones.csv), errors.js, schemas.js (barrel)
+server/db/                    postgres.js (lazy pg pool, setPoolForTests), migrate.js + migrations/NNN_*.sql
+server/schemas/               pg/users.js, pg/pins.js, pg/admin.js (all data access), validation.js, zone.js (USDA zone: nearest ZIP centre in server/data/zip-zones.csv), errors.js, schemas.js (barrel)
 server/data/                  zip-zones.csv: every ZIP centre + its 2023 USDA zone (PRISM via frostline, MIT); rebuilt by scripts/build-zip-zones.mjs
 server/utils/                 html.js (escapeHtml), profanity.js, confirmDedup.js (Redis 24h per-IP dedup)
 client/index.js               entry: App wires Sidebar ↔ Map via refs; /reset-password renders ResetPassword; /admin renders AdminPage (lazy)
@@ -99,7 +99,7 @@ The approved plan is the "Admin command center plan" doc (owner approved Oct 26;
 
 - `003_admin.sql`: `pin_reports` gains `handled_at`, `handled_by`, `outcome` (`kept` | `hidden`); `pin_events` is the history (`added`, `edited` with `fields` ⊂ notes/kind/spot, `hidden`, `restored`, `deleted`, `still-there`, `report-handled`), written in the same statement or transaction as the change. `pin_id` there is not a foreign key, so a deleted find's history stays. `createPin`/`updatePin`/`deletePin` take an optional `{ by }` (who acted); `by` is matched to the stored name ignoring case, and an unknown name records null rather than failing the change.
 - **Hidden finds** (`status = 'removed'`, set only from the command center) are "no such find" everywhere outside `server/schemas/pg/admin.js`: the map, "my pins", `GET /api/pins/:id`, `/find/<id>`, still good, report, edit, delete. "put it back" restores them. Your own delete stays a real delete.
-- `server/schemas/pg/admin.js` has **no DynamoDB twin** (the one exception to the twin rule): the barrel's `getAdminSummary`, `getAdminOverview`, `handleReport`, `hidePin`, `restorePin`, `markStillThere` throw `AdminUnavailableError` on `DATA_STORE=dynamo` (503).
+- The barrel's `getAdminSummary`, `getAdminOverview`, `handleReport`, `hidePin`, `restorePin`, `markStillThere` come from `server/schemas/pg/admin.js`.
 - Routes (`server.js`, all `...adminOnly`: no token → 404, `verifyToken`, `requireAdmin`): `GET /api/admin/summary` (counts), `GET /api/admin/overview` (open + handled reports, recent activity, finds to review, hidden finds), `POST /api/admin/reports/:id/handle`, `POST /api/admin/pins/:id/hide|restore|still-there`. Anyone who isn't an admin in the users table gets the same 404 as an unknown route. Answers are `no-store`; they name who added a find but never carry an email.
 - "Finds to review" uses the map's stale rule (no add or "still good" for 6 × 30.44 days, `client/utils/timeAgo.js`). Recent activity is `pin_events` plus adds from before history began (`pins.created_at`) and visitors' "still good" taps (`pin_confirmations`).
 - The report email links to `/admin#reports`.
@@ -110,16 +110,15 @@ The approved plan is the "Admin command center plan" doc (owner approved Oct 26;
 
 ## Postgres (live since Oct 25, 2026)
 
-The approved plan is the "Postgres migration plan" doc (owner approved every recommendation, Oct 25). PRs #41–#45 are merged; production switched on **Oct 25, 2026, ~6:30 pm PT** (`DATA_STORE=postgres`, `DATABASE_URL=${{ffa-production.DATABASE_URL}}` on the `loquat` service; 10 users and 15 finds copied and verified field by field; `testuser` left behind). DynamoDB backups `ffa-pre-postgres-users` / `-pins` were taken first. Left: PR 5 (`db/drop-dynamo`, late Nov 2026) removes the DynamoDB code; deleting the tables is the owner's call.
+The approved plan is the "Postgres migration plan" doc (owner approved every recommendation, Oct 25). PRs #41–#45 are merged; production switched on **Oct 25, 2026, ~6:30 pm PT** (`DATA_STORE=postgres`, `DATABASE_URL=${{ffa-production.DATABASE_URL}}` on the `loquat` service; 10 users and 15 finds copied and verified field by field; `testuser` left behind). DynamoDB backups `ffa-pre-postgres-users` / `-pins` were taken first. PR 5 (`db/drop-dynamo`, Nov 2026) removed the DynamoDB code, the `DATA_STORE` switch and the move's scripts (in git history if ever needed). Deleting the old tables (and the `ffa-pre-postgres-*` backups) is the owner's call.
 
 - Schema: `server/db/migrations/001_init.sql` (users, password_resets, pins with `geography(point, 4326)` + GIST, pin_confirmations, pin_reports). Never edit a migration that has run; add `002_…`. `npm run db:migrate` applies pending ones to `DATABASE_URL` (prints host/db first; advisory-locked; one transaction per file).
 - Usernames keep their typed case but are unique ignoring case (`lower(user_name)`); emails are stored lower case and unique. Report reasons are a check constraint that must match `REPORT_REASONS` (a test compares them).
-- `npm run db:check` = `scripts/dynamo-to-pg.mjs --check`: read-only paginated Scan of both tables, prints counts and anything that would block a load (case clashes, shared emails, finds with no account, bad coordinates…). It names users and pin ids, never emails.
 - `server/db/postgres.js` loads `pg` only on first use. SSL: off for localhost and `*.railway.internal`, unverified for Railway's public proxy; `sslmode` is stripped from the URL so `sslFor()` alone decides.
-- `DATA_STORE=dynamo|postgres` (`server/db/store.js`, default dynamo, read once at boot; the `[config]` line shows `store=`) picks the store in the barrel. **Users** have a Postgres twin (`server/schemas/pg/users.js`, PR 2): lookups ignore case and return the stored case; createUser leans on the unique indexes (`23505` → "Username/Email already registered"); reset tokens live hashed in `password_resets` (one live link per account, claimed atomically). **Pins** too (`server/schemas/pg/pins.js`, PR 3): same shapes (`coordinates {lat,lng}`, ISO times, `confirmations [{timestamp, anonymous}]`, `geoHash` derived, not stored); map boxes use the planar index from `002_pins_box_index.sql` (exactly the old lat/lng filter); the cursor is opaque base64 over `(created_at, pin_id)`, so times are written at millisecond precision; an id that isn't a UUID is "no such find", never a database error; reports and confirmations are rows (no 100-report cap). Any new function in `users.js`/`pins.js` needs its twin (contract tests check); the command center's `pg/admin.js` is the one Postgres-only module.
-- Kind names are stored as typed in both stores (no `escapeHtml` on write since PR 3); emails and the share page escape their own output (`plainText` + `escapeHtml` also cleans old escaped DynamoDB rows).
-- `scripts/smoke-postgres.mjs`: the real server with `DATA_STORE=postgres` over HTTP (sign-up → find → box → share page → still good → report → edit → delete). CI runs it after the build; run it against the dev database before cutover. Refuses URLs containing "prod".
-- Cutover (PR 4): **runbook `docs/POSTGRES_CUTOVER.md`**. `scripts/dynamo-to-pg.mjs --load --to <host:port/db>` (check → migrate → one-transaction load via `server/db/pgLoad.js` → field-by-field verify; refuses a non-empty database without `--replace`, and `--to` must repeat the printed target); `--verify` alone compares. `WRITES_PAUSED=true` (`server/utils/writePause.js`): every `/api` write except sign-in answers 503 with the "moving to a new home" line (add a find shows it in place). Rollback: `scripts/pg-to-dynamo.mjs` (dry run; `--write` makes DynamoDB match Postgres, items shaped by `server/db/pgExport.js`), then `DATA_STORE=dynamo`.
+- The barrel (`server/schemas/schemas.js`) serves everything from `server/schemas/pg/`. **Users** (`server/schemas/pg/users.js`): lookups ignore case and return the stored case; createUser leans on the unique indexes (`23505` → "Username/Email already registered"); reset tokens live hashed in `password_resets` (one live link per account, claimed atomically). **Pins** (`server/schemas/pg/pins.js`): the API's shapes (`coordinates {lat,lng}`, ISO times, `confirmations [{timestamp, anonymous}]`, `geoHash` derived, not stored); map boxes use the planar index from `002_pins_box_index.sql` (the same lat/lng box as before); the cursor is opaque base64 over `(created_at, pin_id)`, so times are written at millisecond precision; an id that isn't a UUID is "no such find", never a database error; reports and confirmations are rows (no 100-report cap). Tests that need no database stand in for the pool with `tests/server/fakePool.js` (`setPoolForTests`).
+- Kind names are stored as typed (no `escapeHtml` on write); emails and the share page escape their own output (`plainText` + `escapeHtml` also cleans old escaped DynamoDB rows).
+- `scripts/smoke-postgres.mjs`: the real server over HTTP (sign-up → find → box → share page → still good → report → edit → delete). CI runs it after the build; run it against the dev database before risky changes. Refuses URLs containing "prod".
+- `WRITES_PAUSED=true` (`server/utils/writePause.js`): every `/api` write except sign-in answers 503 with the "moving to a new home" line, for maintenance like a database move. The Oct 2026 move itself: `docs/POSTGRES_CUTOVER.md` (history; its scripts are gone).
 - CI turns failed tests into annotations (`tests/reporters/annotate.mjs`), readable through the checks API when the log download isn't reachable.
 - Tests: `tests/server/pgTestDb.js` gives a suite a throwaway schema with migrations applied and `DATABASE_URL` pointed at it (`TEST_MIGRATIONS_DIR` can swap in a PostGIS-free copy on a machine without PostGIS). `tests/server/pgSchema.test.js` runs against `TEST_DATABASE_URL` (CI: a `postgis/postgis` service; locally a throwaway database, never dev or prod) in a schema it drops afterwards, and skips without it.
 
@@ -158,8 +157,8 @@ The approved plan is the "Postgres migration plan" doc (owner approved every rec
 
 ## Environment
 
-`.env` (never commit): `NODE_ENV`, `JWT_SECRET` (required when NODE_ENV=production), `AWS_REGION`, `DYNAMODB_USERS_TABLE`, `PINS_TABLE`, `ALLOWED_ORIGINS`, `PORT`, `STADIA_API_KEY`. Postgres (from the move): `DATA_STORE` (`postgres` in production since Oct 25; set it in `.env` too), `WRITES_PAUSED` (cutover only), `DATABASE_URL` (in `.env`: the **dev** database's public URL, never production), `PG_POOL_MAX` (default 10), `TEST_DATABASE_URL` (tests only). Optional: `REDIS_URL`, `RESEND_API_KEY`, `APP_URL` (base for links in emails; `server/utils/appUrl.js` defaults it to https://fruitforall.app in production, localhost otherwise), `ADMIN_EMAIL`, `PIN_NOTIFICATIONS=true`.
-Never print or paste `.env` values. AWS creds come from env or `~/.aws`.
+`.env` (never commit): `NODE_ENV`, `JWT_SECRET` (required when NODE_ENV=production), `ALLOWED_ORIGINS`, `PORT`, `STADIA_API_KEY`, `WRITES_PAUSED` (maintenance only), `DATABASE_URL` (in `.env`: the **dev** database's public URL, never production), `PG_POOL_MAX` (default 10), `TEST_DATABASE_URL` (tests only). Optional: `REDIS_URL`, `RESEND_API_KEY`, `APP_URL` (base for links in emails; `server/utils/appUrl.js` defaults it to https://fruitforall.app in production, localhost otherwise), `ADMIN_EMAIL`, `PIN_NOTIFICATIONS=true`.
+Never print or paste `.env` values. (Railway may still have `DATA_STORE`/`AWS_*` set; nothing reads them now.)
 
 ## Known issues / open review items
 
@@ -167,7 +166,6 @@ The working checklist for the next session is `docs/HANDOFF.md`.
 
 
 See the improvement review (Oct 2026). Still open:
-- **Local dev:** set `DATA_STORE=postgres` in `.env` (with the dev `DATABASE_URL`). Without it, `npm run dev` still talks to the old DynamoDB tables, which production no longer reads.
 - The auth forms are one component (`client/components/AuthForm.jsx`). Each `variant` keeps the DOM its layout's CSS targets (e.g. `.auth-section form`, `.guest-bar-form`), so change a variant's structure only together with its CSS.
 
 Fixed on `fix/hotfixes` (keep these true):
@@ -178,4 +176,4 @@ Fixed on `fix/hotfixes` (keep these true):
 
 ## Docs
 
-`README.md` (setup), `docs/POSTGRES_CUTOVER.md` (the move's runbook), `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `CONTRIBUTING.md`, `DYNAMODB_GSI_SETUP.md`, `non-jelly-home-implementation-map.md` (standard-mobile UI history). `.github/copilot-instructions.md` is gitignored (local only). This file is the committed equivalent.
+`README.md` (setup), `docs/POSTGRES_CUTOVER.md` (the Oct 2026 move, history), `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `CONTRIBUTING.md`, `non-jelly-home-implementation-map.md` (standard-mobile UI history). `.github/copilot-instructions.md` is gitignored (local only). This file is the committed equivalent.

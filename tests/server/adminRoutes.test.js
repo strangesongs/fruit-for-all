@@ -1,27 +1,23 @@
 // Who gets into /api/admin/*, and what the handlers answer when they can't work.
-// The users table is a stub on the shared DynamoDB client (the default store in
-// tests), so nothing leaves the process. The data itself: pgAdmin.test.js.
+// The Postgres pool is a stand-in (fakePool.js), so nothing leaves the process.
+// The data itself: pgAdmin.test.js.
 import { test, describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { dynamoClient } from '../../server/db/dynamo.js';
-import { requireAdmin, getAdminOverview, getAdminSummary, hidePin } from '../../server/controllers/adminController.js';
+import { requireAdmin } from '../../server/controllers/adminController.js';
+import { installFakePool, removeFakePool } from './fakePool.js';
 
-const realSend = dynamoClient.send;
 const realError = console.error;
 let answer;
-let calls;
+let db;
 beforeEach(() => {
-  calls = 0;
-  answer = () => ({});
-  dynamoClient.send = async (cmd) => {
-    calls += 1;
-    return answer(cmd);
-  };
+  db = installFakePool();
+  answer = () => ({ rows: [] });
+  db.answer = (text) => answer(text);
   console.error = () => {};
 });
 afterEach(() => {
-  dynamoClient.send = realSend;
+  removeFakePool();
   console.error = realError;
 });
 
@@ -33,7 +29,7 @@ function fakeRes() {
     json(b) { this.body = b; this.headersSent = true; return this; },
   };
 }
-const userItem = (isAdmin) => ({ Item: { userName: { S: 'Admin' }, isAdmin: { BOOL: isAdmin } } });
+const userItem = (isAdmin) => ({ rows: [{ user_name: 'Admin', is_admin: isAdmin }] });
 
 async function gate(user) {
   const res = fakeRes();
@@ -50,13 +46,13 @@ describe('requireAdmin', () => {
       assert.equal(res.statusCode, 404);
       assert.deepEqual(res.body, { success: false, message: 'Not found' });
     }
-    assert.equal(calls, 0);
+    assert.equal(db.calls.length, 0);
   });
 
   test('admin in the token but not in the users table (demoted, or gone): 404', async () => {
     answer = () => userItem(false);
     assert.equal((await gate({ userName: 'Admin', isAdmin: true })).res.statusCode, 404);
-    answer = () => ({});
+    answer = () => ({ rows: [] });
     assert.equal((await gate({ userName: 'Admin', isAdmin: true })).res.statusCode, 404);
   });
 
@@ -71,20 +67,6 @@ describe('requireAdmin', () => {
     answer = () => { throw new Error('connect ECONNREFUSED 127.0.0.1:9'); };
     const { res, passed } = await gate({ userName: 'Admin', isAdmin: true });
     assert.equal(passed, false);
-    assert.equal(res.statusCode, 503);
-  });
-});
-
-describe('admin handlers on DATA_STORE=dynamo', () => {
-  test('answer 503 "needs the Postgres database" (there is no DynamoDB twin)', async () => {
-    for (const handler of [getAdminOverview, getAdminSummary]) {
-      const res = fakeRes();
-      await handler({ user: { userName: 'Admin', isAdmin: true } }, res);
-      assert.equal(res.statusCode, 503);
-      assert.match(res.body.message, /Postgres/);
-    }
-    const res = fakeRes();
-    await hidePin({ params: { pinId: '3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c' }, user: { userName: 'Admin' } }, res);
     assert.equal(res.statusCode, 503);
   });
 });

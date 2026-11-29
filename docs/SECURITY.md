@@ -6,7 +6,7 @@ Please email **admin@fruitforall.app** with a clear description, steps to reprod
 
 **Please do not** file public issues for active exploitation until we have a chance to patch.
 
-If pin list endpoints cannot reach DynamoDB, the API responds with **503** and a short message (see `PinsQueryError` in `server/schemas`) rather than an empty map.
+If pin list endpoints cannot reach the database, the API responds with **503** and a short message (see `PinsQueryError` in `server/schemas`) rather than an empty map.
 
 ## Design summary
 
@@ -19,8 +19,8 @@ If pin list endpoints cannot reach DynamoDB, the API responds with **503** and a
 
 ## Operational hygiene
 
-- Do not commit `.env` (see `.gitignore`). Rotate `JWT_SECRET` and any leaked AWS keys if exposed.
-- Restrict **IAM** for DynamoDB to the tables and actions this app needs.
+- Do not commit `.env` (see `.gitignore`). Rotate `JWT_SECRET` and the database password if exposed.
+- Keep `DATABASE_URL` for production only in Railway; local `.env` files point at the dev database.
 - If you add **new client-side fetches** to third-party hosts, you must allow them in `connectSrc` (and any other relevant CSP directive) in `server.js`.
 
 ## What this document is not

@@ -4,9 +4,8 @@
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import * as pgUsers from '../../server/schemas/pg/users.js';
-import * as dynamoUsers from '../../server/schemas/users.js';
 import { UserError, UsersQueryError } from '../../server/schemas/errors.js';
-import { parseStore } from '../../server/db/store.js';
+import * as db from '../../server/schemas/schemas.js';
 import { openTestSchema, skipReason } from './pgTestDb.js';
 
 const PW = 'Longenough1!';
@@ -153,15 +152,10 @@ describe('users on postgres', { skip: skipReason }, () => {
 });
 
 describe('users store contract', () => {
-  test('postgres exports every function the dynamo module does', () => {
-    const fns = (m) => Object.keys(m).filter((k) => typeof m[k] === 'function').sort();
-    for (const name of fns(dynamoUsers)) {
+  test('the barrel serves every user function from pg/users.js', () => {
+    for (const name of ['getUser', 'getUserByEmail', 'saveUser', 'createUser', 'verifyUser', 'requestPasswordReset', 'resetPassword']) {
       assert.equal(typeof pgUsers[name], 'function', `pg/users.js is missing ${name}`);
+      assert.equal(typeof db[name], 'function', `the barrel is missing ${name}`);
     }
-  });
-  test('DATA_STORE accepts dynamo and postgres only (default dynamo)', () => {
-    assert.equal(parseStore(undefined), 'dynamo');
-    assert.equal(parseStore(' Postgres '), 'postgres');
-    assert.throws(() => parseStore('mysql'), /DATA_STORE/);
   });
 });

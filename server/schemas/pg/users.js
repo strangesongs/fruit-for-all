@@ -1,6 +1,7 @@
 /**
- * Users on Postgres: the same functions, arguments, return shapes and errors as
- * server/schemas/users.js (DynamoDB). Contract: tests/server/pgUsers.test.js.
+ * Users (Postgres). Same functions, return shapes and errors the old DynamoDB
+ * module had (removed Nov 2026), so the controllers never changed. Tests:
+ * tests/server/pgUsers.test.js.
  *
  * - Names keep the case they were registered with; every lookup ignores case,
  *   and what's returned (and so what goes in the JWT) is the stored case.

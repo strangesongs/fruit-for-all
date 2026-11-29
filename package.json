@@ -14,7 +14,6 @@
     "test:widths": "node scripts/width-matrix.mjs",
     "preview": "node $(test -f .env && echo --env-file=.env) scripts/preview-server.mjs",
     "db:migrate": "node $(test -f .env && echo --env-file=.env) scripts/migrate.mjs",
-    "db:check": "node $(test -f .env && echo --env-file=.env) scripts/dynamo-to-pg.mjs --check",
     "test": "node --test tests/server/*.test.js tests/client/*.test.js",
     "prepare": "husky"
   },
@@ -39,7 +38,6 @@
   },
   "homepage": "https://github.com/strangesongs/fruit-for-all#readme",
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "^3.896.0",
     "bcrypt": "^6.0.0",
     "compression": "^1.8.1",
     "express": "^4.19.2",

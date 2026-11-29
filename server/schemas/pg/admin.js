@@ -1,7 +1,5 @@
 /**
- * The admin command center's reads and writes. Postgres only: there is no
- * DynamoDB twin (that code goes in late Nov 2026), and the barrel answers
- * AdminUnavailableError on DATA_STORE=dynamo. Plan: "Admin command center plan".
+ * The admin command center's reads and writes. Plan: "Admin command center plan".
  *
  * - Everything here may name who added a find (public responses never do);
  *   nothing here returns an email.

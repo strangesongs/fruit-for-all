@@ -2,7 +2,7 @@
 //
 //   npm run build && npm run preview          → http://localhost:4173
 //
-// For trying a branch on a phone without touching production: no DynamoDB, no email,
+// For trying a branch on a phone without touching production: no database, no email,
 // no JWT secret. Everything lives in memory and is gone when you stop it (Ctrl-C).
 //   - Any username + password signs you in (or registers). A name starting with
 //     "admin" signs in as admin (no nudge limit, can edit anyone's finds).

@@ -1,5 +1,5 @@
 /**
- * Thrown when a DynamoDB query for pins fails (e.g. network, throttling, misconfiguration).
+ * Thrown when a database query for pins fails (e.g. network, throttling, misconfiguration).
  * Callers can distinguish this from an empty result and return HTTP 5xx to the client.
  */
 export class PinsQueryError extends Error {
@@ -51,15 +51,4 @@ export class UserError extends Error {
  */
 export function publicMessage(error, fallback) {
   return error instanceof UserError ? error.message : fallback;
-}
-
-/**
- * The command center needs Postgres (server/schemas/pg/admin.js has no DynamoDB
- * twin). Thrown on DATA_STORE=dynamo; the admin handlers answer 503.
- */
-export class AdminUnavailableError extends Error {
-  constructor() {
-    super('The command center needs DATA_STORE=postgres');
-    this.name = 'AdminUnavailableError';
-  }
 }

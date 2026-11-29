@@ -4,7 +4,7 @@
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import * as pgPins from '../../server/schemas/pg/pins.js';
-import * as dynamoPins from '../../server/schemas/pins.js';
+import * as db from '../../server/schemas/schemas.js';
 import { PinsQueryError } from '../../server/schemas/errors.js';
 import { openTestSchema, skipReason } from './pgTestDb.js';
 
@@ -55,7 +55,7 @@ describe('finds on postgres', { skip: skipReason }, () => {
     await addUser('Bob');
   });
 
-  test('createPin returns the same shape as DynamoDB, kind stored as typed', async () => {
+  test('createPin returns the API shape, kind stored as typed', async () => {
     const pin = await pgPins.createPin({ coordinates: LA, fruitType: "st. john's wort", notes: ' by the gate ', submittedBy: 'alice' });
     assert.deepEqual(Object.keys(pin).sort(), SHAPE);
     assert.match(pin.pinId, /^[0-9a-f-]{36}$/);
@@ -247,10 +247,10 @@ describe('finds on postgres', { skip: skipReason }, () => {
 });
 
 describe('finds store contract', () => {
-  test('postgres exports every function the dynamo module does', () => {
-    const fns = (m) => Object.keys(m).filter((k) => typeof m[k] === 'function').sort();
-    for (const name of fns(dynamoPins)) {
+  test('the barrel serves every find function from pg/pins.js', () => {
+    for (const name of ['createPin', 'getAllPins', 'getPinById', 'deletePin', 'updatePin', 'confirmPin', 'reportPin']) {
       assert.equal(typeof pgPins[name], 'function', `pg/pins.js is missing ${name}`);
+      assert.equal(typeof db[name], 'function', `the barrel is missing ${name}`);
     }
   });
   test('cursors round-trip; anything else is null', () => {

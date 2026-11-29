@@ -1,6 +1,6 @@
 /**
- * The Postgres connection: one pool for the whole process, made on first use so
- * nothing connects (or even loads `pg`) while DATA_STORE is still `dynamo`.
+ * The Postgres connection: one pool for the whole process, made on first use
+ * (so tests and tools that never touch the database never load `pg`).
  *
  * DATABASE_URL: Railway's internal URL in production; its public proxy URL in a
  * developer's .env (the dev database, never production).
@@ -100,6 +100,15 @@ export async function withTransaction(fn) {
   } finally {
     client.release();
   }
+}
+
+/**
+ * Tests: use `pool` (anything with query() and connect()) instead of a real
+ * one, so the data layer and controllers run with nothing leaving the process.
+ * null goes back to normal.
+ */
+export function setPoolForTests(pool) {
+  poolPromise = pool ? Promise.resolve(pool) : null;
 }
 
 export async function closePool() {

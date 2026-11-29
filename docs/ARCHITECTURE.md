@@ -6,7 +6,7 @@ This document describes how **fruit for all** is structured at runtime. For how 
 
 1. **Single Express process** ([`server.js`](../server.js)) serves the built static UI from `dist/`, plus JSON API routes under `/api/`.
 2. The **React** app ([`client/index.js`](../client/index.js) → `index.html`) loads in the browser, talks to the API (same origin in production; `localhost:8080` in dev). Map code is code-split with `React.lazy`.
-3. **AWS DynamoDB** holds users and pins. The Node app uses IAM credentials (env or `~/.aws`); there is no separate “BaaS” between Express and AWS.
+3. **Postgres + PostGIS** (Railway) holds users, finds, confirmations, reports and the history. The app connects with `DATABASE_URL` through one `pg` pool ([`server/db/postgres.js`](../server/db/postgres.js)); no ORM. (DynamoDB until Oct 2026; that code was removed in Nov 2026.)
 4. **Optional Redis** (via `REDIS_URL`) backs `express-rate-limit` so multiple Node replicas share per-IP limits.
 5. **Resend** sends transactional email when `RESEND_API_KEY` is set. Without it, password reset still creates a token, but the reset URL is only printed to **server logs** when Resend is off (see [`auth.js`](../server/controllers/auth.js) `forgotPassword`).
 
@@ -18,24 +18,27 @@ This document describes how **fruit for all** is structured at runtime. For how 
 | [`server/controllers/index.js`](../server/controllers/index.js) | Composes the default `controllers` object. |
 | [`server/controllers/auth.js`](../server/controllers/auth.js) | Register, login, `verifyToken` middleware, get user, save pins, password reset. |
 | [`server/controllers/pinsController.js`](../server/controllers/pinsController.js) | Create/read/update/delete pins, IP geolocation, public and authed list endpoints. |
-| [`server/schemas/users.js`](../server/schemas/users.js) | DynamoDB: users, password reset, bcrypt. |
-| [`server/schemas/pins.js`](../server/schemas/pins.js) | DynamoDB: pin CRUD, `getAllPins` (bounds, GSIs). On Dynamo failure, throws `PinsQueryError` — handlers return **503** with a generic message, not an empty map. |
+| [`server/schemas/pg/users.js`](../server/schemas/pg/users.js) | Users, password reset (hashed tokens), bcrypt. |
+| [`server/schemas/pg/pins.js`](../server/schemas/pg/pins.js) | Find CRUD, `getAllPins` (map boxes, cursor). On a database failure, throws `PinsQueryError` — handlers return **503** with a generic message, not an empty map. |
+| [`server/schemas/pg/admin.js`](../server/schemas/pg/admin.js) | The command center (reports, hide/restore, history). |
 | [`server/schemas/schemas.js`](../server/schemas/schemas.js) | Barrel re-exports (and shared test imports). |
 | [`server/utils/html.js`](../server/utils/html.js) | `escapeHtml` (email + stored content). |
-| [`server/db/dynamo.js`](../server/db/dynamo.js) | `DynamoDBClient` and table name constants. |
+| [`server/db/postgres.js`](../server/db/postgres.js) | The `pg` pool, SSL choice, transactions. Migrations: `server/db/migrations/`. |
 
-## Data model (DynamoDB)
+## Data model (Postgres)
 
-- **Users table** (partition key `userName`) — email, password hash, optional reset token, admin flag, etc.
-- **Pins table** — partition key `pinId`, sort key `createdAt`. Global secondary indexes (see README) support querying by `status` (e.g. active pins) and by `submittedBy` (“my pins”).
+Schema: [`server/db/migrations/`](../server/db/migrations/) (`001_init.sql` onward; never edit one that has run).
 
-`getPinById` issues a **Query** on the `pinId` partition (not a table scan).
+- **users** — name (unique ignoring case), email (lower case, unique), password hash, admin flag; **password_resets** holds hashed reset tokens.
+- **pins** — `pin_id` (UUID), `location` (`geography(point)`), kind, notes, who added it, status, zone; **pin_confirmations**, **pin_reports** and **pin_events** (history) hang off it.
+
+Map boxes use the planar index from `002_pins_box_index.sql`, newest first.
 
 ## Public vs authenticated map reads
 
 - **`GET /api/pins/public`** — No JWT. Returns pins with `submittedBy` stripped. Supports bounds and pagination. Rate-limited; intended for guest map loads and panning.
 - **`GET /api/pins/:pinId`** — No JWT. One find for a shared link (`submittedBy` and reports stripped by `toPublicPin`). 404 when it's gone, 503 when the database is down.
-- **`POST /api/pins/:pinId/report`** — No JWT. `{ reason, note? }` (`validateReport` in `client/utils/findLinks.js`). One per find per IP per day (same dedup store as "still good?") plus the `report` rate limit. Stored on the pin (`reports` list capped at 100, `reportCount`) and emailed to `ADMIN_EMAIL`; the find stays up.
+- **`POST /api/pins/:pinId/report`** — No JWT. `{ reason, note? }` (`validateReport` in `client/utils/findLinks.js`). One per find per IP per day (same dedup store as "still good?") plus the `report` rate limit. Stored in `pin_reports` and emailed to `ADMIN_EMAIL`; the find stays up.
 - **`GET /find/:pinId`** — The app's `index.html` with that find's `<title>` and Open Graph tags (`server/utils/findPage.js` swaps the `share:start…share:end` block in `client/map-index.html`), so a pasted link previews as "fig · fruit for all". 404 (plain app) when the find is gone.
 - **`GET /api/pins`** — Requires JWT. Same data access patterns, plus ETag/304 for cached clients, and can filter by user.
 

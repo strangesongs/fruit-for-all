@@ -1,6 +1,7 @@
 /**
- * Finds on Postgres: the same functions, arguments, return shapes and errors as
- * server/schemas/pins.js (DynamoDB). Contract: tests/server/pgPins.test.js.
+ * Finds (Postgres). Same functions, return shapes and errors the old DynamoDB
+ * module had (removed Nov 2026), so the controllers never changed. Tests:
+ * tests/server/pgPins.test.js.
  *
  * - A pin comes back exactly as before: coordinates { lat, lng }, ISO times,
  *   confirmations [{ timestamp, anonymous: true }], geoHash (derived, not stored).
