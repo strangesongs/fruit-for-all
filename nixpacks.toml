@@ -1,0 +1,5 @@
+# Railway (Nixpacks) install step. The build needs devDependencies (esbuild for
+# `npm run build`, husky for `prepare`), so install them even when the service
+# has NODE_ENV=production; `npm start` only uses the runtime dependencies.
+[phases.install]
+cmds = ["npm ci --include=dev"]

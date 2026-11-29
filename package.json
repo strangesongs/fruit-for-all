@@ -15,7 +15,7 @@
     "preview": "node $(test -f .env && echo --env-file=.env) scripts/preview-server.mjs",
     "db:migrate": "node $(test -f .env && echo --env-file=.env) scripts/migrate.mjs",
     "test": "node --test tests/server/*.test.js tests/client/*.test.js",
-    "prepare": "husky"
+    "prepare": "husky || true"
   },
   "repository": {
     "type": "git",
