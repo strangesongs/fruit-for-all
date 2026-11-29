@@ -93,7 +93,7 @@ try {
   server.stdout.on('data', (d) => (serverLog += d));
   server.stderr.on('data', (d) => (serverLog += d));
   await waitForServer();
-  assert.match(serverLog, /store=postgres/, 'the [config] line should say store=postgres');
+  assert.ok(serverLog.includes(`postgres=${describeDatabaseUrl(url)}`), 'the [config] line should name the database it was given');
 
   // Accounts
   const reg = await expect('register', call('POST', '/api/auth/register', { body: { userName: alice, email: `${alice}@example.com`, password: PW } }), 201);
