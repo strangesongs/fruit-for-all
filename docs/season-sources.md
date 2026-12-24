@@ -7,7 +7,7 @@ Where the months in `client/utils/fruitSeasons.js` come from. The file was first
 - **Zone 10 first.** Most finds are in the LA basin (zone 10), so each plant's zone-10 months were checked against a source. Other zones were left alone in this pass unless noted.
 - Zone 10 covers both coastal Southern California and South Florida, and their seasons differ. California sources were used where they exist. For tropicals that are rare in California, the UF/IFAS Florida harvest seasons (S8) were used.
 - Where a source gave a season but no months (for example "fall"), the existing months were kept if they matched.
-- Progress: **54 of 159** entries checked in this pass (34 changed), plus 17 medicinal plants checked earlier. **88** entries are still unverified.
+- Progress: **67 of 161** entries checked in this pass (42 changed), plus 17 medicinal plants checked earlier. **77** entries are still unverified.
 
 ## Sources
 
@@ -53,6 +53,17 @@ Where the months in `client/utils/fruitSeasons.js` come from. The file was first
 | S38 | University of San Diego, Kumeyaay Garden: coast live oak — <https://www.sandiego.edu/kumeyaay-garden/plant.php?ID=8> |
 | S39 | Project SOUND native plant sheets (Connie Vadheim), Southern California walnut — <https://www.slideshare.net/slideshow/plant-info-sheets-mar2013/16838891> |
 | S40 | KCRW, *CA's black walnut trees: Northeast LA residents fight for their future* (14 Sep 2023) — <https://kcrw.com/news/shows/greater-la/surfing-northeast-la/black-walnut-trees> |
+| S41 | Los Angeles Times (Feb 2023), on the Southern California mushroom season, mid October to mid April — <https://aol.com/news/curious-mushroom-foraging-exceptionally-good-130039518.html> |
+| S42 | Yankee Barbareño, *Chanterelle Mushrooms* (Santa Barbara, Dec 2010) — <https://yankeebarbareno.com/2010/12/20/chanterelle-mushrooms-cantharellus-cibarius/> |
+| S43 | Santa Barbara Museum of Natural History, *Ask a Curator*: *Laetiporus gilbertsonii* — <https://www.sbnature.org/collections-research/questions/319> |
+| S44 | Root Simple, *Chicken of the Woods 2021* (Los Angeles, 24 Sep 2021) — <https://www.rootsimple.com/2021/09/chicken-of-the-woods-2021/> |
+| S45 | Sierra Club Angeles Chapter, *Edible Weeds, A No-Water Bounty in Urban Areas* (Mar 2023) — <https://sierraclub.org/angeles/blog/2023/03/edible-weeds-no-water-bounty-urban-areas> |
+| S46 | Edible Ventura County, [*Winter Wilds*](https://edibleventuracounty.ediblecommunities.com/things-do/things-do-winter-wilds/) and [*Wild Spring Salads*](https://edibleventuracounty.ediblecommunities.com/shop/wild-spring-salads) (seasons only) |
+| S47 | Plant Friends, Los Angeles: "Gathering the Wild Winter Greens" walk, Highland Park, 6 Feb — <https://plantfriends.org/upcoming-workshops-and-events> |
+| S48 | Ventura County Parks, *Common Weeds* (cool or warm season only) — <https://vcportal.venturacounty.gov/GSA/parksdepartment/docs/adopt-a-trail/commonweeds.pdf> |
+| S49 | Laur's Poetica, *Plants of Los Angeles* — <https://buttondown.com/laurspoetica/archive/plants-of-los-angeles> |
+| S50 | Mother Earth News, *Los Angeles Urban Foraging* — <https://www.motherearthnews.com/real-food/los-angeles-urban-foraging-zm0z26zols/> |
+| S51 | The Riverside Press-Enterprise (18 Feb 2023), on curly dock — <https://pressreader.com/usa/the-riverside-press-enterprise/20230218/282192245165474> |
 
 ## Still to do
 
@@ -61,7 +72,9 @@ Where the months in `client/utils/fruitSeasons.js` come from. The file was first
 - Peach, nectarine, cherry and apple zone 10: done (Nov 2026, S24). Blueberry, blackberry and boysenberry zone 10: done (S25, S26).
 - Walnut, pecan, rose hip, elderberry, acorn and black walnut zone 10: done (Dec 2026, S32–S40). Walnut, pecan and rose hip rest on one source each that gives a season, not months, so they are the weakest checks here. (S32's seasons are coarse: it puts every raspberry in spring, against S27, S28 and S30.)
 - Tried, nothing usable for zone 10: almond (S32 says only "fall", against the Aug–Sep here), pine nut (one October trip near Ridgecrest, outside zone 10), manzanita (S33, "late summer"; no months entered), chestnut, currant and gooseberry (only a national pick-your-own listing). Not found: hazelnut, pistachio, cranberry, dewberry, huckleberry, loganberry, serviceberry.
-- The other berries and nuts, mushrooms, wild greens, and the 13 leaf-harvest medicinal plants.
+- Thirteen mushrooms and wild greens zone 10: done (Dec 2026, S41–S51). Few sources give months for greens, so most of these turn "winter", "cool season" or a dated walk into months. Chicken of the woods is the only one with months from an expert (S43).
+- **Probably wrong, no source by species yet:** the other mushrooms with summer months in zone 10 (black trumpet, giant puffball, lobster mushroom, porcini). S41 puts the local season at mid October to mid April. Lambsquarters: sources disagree (S47 gathers it in February; the months here are Apr–Sep).
+- The other berries and nuts, the other mushrooms and wild greens, and the 13 leaf-harvest medicinal plants.
 - Zones 3–4 and 8–9 for everything (zones 5–7: done for the common fruit, see below); zones 12–13 (Hawaii, Puerto Rico) have nothing yet.
 
 ## Zone 5 (Nov 2026)
@@ -239,30 +252,32 @@ The checked rows (verified, changed, bloom) are mirrored in `client/utils/season
 | olive | **changed** (zones 9–10) → Sep–Feb · S10 (Sep–Oct for curing; Jan–Feb for oil) |
 | prickly pear | unverified |
 | black trumpet | unverified |
-| chanterelle | unverified |
-| chicken of the woods | unverified |
+| chanterelle | **changed** → Nov–Mar · S42 (fall and early winter best, on into spring), S41 (rainy season, mid Oct–mid Apr). Was Jun–Oct |
+| chicken of the woods | **changed** → Aug–Nov · S43 (Aug–Nov), S44 (Los Angeles, late Sep). Was Jul–Oct |
 | hen of the woods | unverified |
 | lion's mane | unverified |
 | lobster mushroom | unverified |
 | matsutake | unverified |
 | morel | unverified |
-| oyster mushroom | unverified |
+| oyster mushroom | **changed** → Nov–Mar · S46 (winter), S41 (rainy season, mid Oct–mid Apr). Was Mar–May and Oct–Dec |
 | porcini | unverified |
 | shaggy mane | unverified |
 | turkey tail | unverified |
-| chickweed | unverified |
-| dandelion | unverified |
+| chickweed | verified · S46 (winter), S47 (gathered in Feb), S50 (after winter rains) |
+| curly dock | **changed** → Jan–Apr (new) · S51 (best midwinter to midspring) |
+| wild mustard | **changed** → Feb–Apr (new) · S50 (hillsides yellow in Mar), S48 (cool season), S45 (coarse by summer) |
+| dandelion | **changed** → Dec–Apr · S45 (leaves good in winter and early spring, too bitter by late spring), S46 (winter). Was Feb–May |
 | garlic mustard | unverified |
 | lambsquarters | unverified |
-| miner's lettuce | unverified |
-| nettles | unverified |
-| purslane | unverified |
+| miner's lettuce | verified · S46 (native spring annual), S49 (bright green in rainy winters) |
+| nettles | verified · S46 (winter), S47 (gathered in Feb) |
+| purslane | verified · S48 (warm season) |
 | ramps | unverified |
 | violet | unverified |
 | watercress | unverified |
 | wild bergamot | unverified |
 | wild ginger | unverified |
-| wood sorrel | unverified |
+| wood sorrel | **changed** → Dec–May · S49 (comes up around Dec and Jan), S48 (Bermuda buttercup, cool season). Was Jan–May |
 | yarrow | unverified |
 | cauliflower mushroom | unverified |
 | giant puffball | unverified |
@@ -280,7 +295,7 @@ The checked rows (verified, changed, bloom) are mirrored in `client/utils/season
 | fiddlehead fern | unverified |
 | field garlic | unverified |
 | jerusalem artichoke | unverified |
-| mallow | unverified |
+| mallow | **changed** → Dec–Apr · S46 (winter), S47 (gathered in Feb), S48 (cool season). Was Apr–Oct |
 | plantain | unverified |
 | sheep sorrel | unverified |
 | spicebush | unverified |
@@ -291,7 +306,7 @@ The checked rows (verified, changed, bloom) are mirrored in `client/utils/season
 | california poppy | bloom months checked in an earlier session (see the comment in fruitSeasons.js) |
 | catnip | bloom months checked in an earlier session (see the comment in fruitSeasons.js) |
 | chamomile | unverified |
-| cleavers | unverified |
+| cleavers | verified · S47 (gathered in Feb; one date) |
 | comfrey | unverified |
 | echinacea | bloom months checked in an earlier session (see the comment in fruitSeasons.js) |
 | elderflower | bloom months checked in an earlier session (see the comment in fruitSeasons.js) |
