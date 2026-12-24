@@ -1,6 +1,6 @@
 /**
- * Express 4 ignores the promise an async handler returns, so a throw inside one
- * becomes an unhandled rejection. wrap() forwards it to the error middleware instead.
+ * Forwards anything an async handler throws to the error middleware. Express 5 does
+ * this for returned promises too; wrap() keeps it true whatever the version.
  */
 export function wrap(handler) {
   return function wrapped(req, res, next) {

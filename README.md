@@ -18,7 +18,7 @@ Live at **[fruitforall.app](https://fruitforall.app)** &nbsp;·&nbsp; questions?
 | Layer | Tech |
 |---|---|
 | Frontend | React (class components), React-Leaflet, esbuild |
-| Backend | Node.js, Express 4 |
+| Backend | Node.js, Express 5 |
 | Database | Postgres + PostGIS (Railway), raw `pg` |
 | Auth | JWT 7-day, bcrypt |
 | Email | Resend |
