@@ -4,6 +4,8 @@ import {
   buildShelf,
   shelfReachText,
   shelfHeadText,
+  areaFromYou,
+  settledShelfEntry,
   readShelfFlag,
   SHELF_FLAG_KEY,
 } from '../../client/utils/seasonShelf.js';
@@ -92,8 +94,31 @@ describe('shelf text', () => {
     assert.equal(shelfHeadText({ kind: 'precise' }, 'october'), 'in season near you · october');
     assert.equal(shelfHeadText({ kind: 'approx', city: 'Los Angeles' }, 'october'), 'near los angeles (approx.)');
     assert.equal(shelfHeadText({ kind: 'approx', city: null }, 'october'), 'near you (approx.)');
-    assert.equal(shelfHeadText({ kind: 'area' }, 'october'), 'in season near here · october');
+    assert.equal(shelfHeadText({ kind: 'area', fromYou: '4 mi east of you' }, 'october'), '4 mi east of you · october');
+    assert.equal(shelfHeadText({ kind: 'area', fromYou: '' }, 'october'), 'in season in this area · october');
     assert.equal(shelfHeadText({ kind: 'none' }, 'october'), 'in season this october');
+  });
+
+  test('a searched area says how far from you it is, "about" for a network guess', () => {
+    const north = { lat: at(4), lng: HOME.lng };
+    assert.equal(areaFromYou({ ...HOME, kind: 'precise' }, north), '4 mi north of you');
+    assert.equal(areaFromYou({ ...HOME, kind: 'approx' }, north), 'about 4 mi north of you');
+    assert.equal(areaFromYou({ ...HOME, kind: 'precise' }, { lat: at(0.4), lng: HOME.lng }), '');
+    assert.equal(areaFromYou(null, north), '');
+  });
+});
+
+describe('settledShelfEntry (which entry a swipe stopped on)', () => {
+  const strip = (...lefts) => lefts.map((left, i) => ({ left, isEntry: i > 0 && i < lefts.length - 1 }));
+  test('the first entry whose left edge is in view', () => {
+    assert.equal(settledShelfEntry(strip(-168, 16, 182, 348)), 0);
+    assert.equal(settledShelfEntry(strip(-334, -150, 16, 182)), 1);
+    assert.equal(settledShelfEntry(strip(-180, -5, 161, 327)), 0);
+  });
+  test('the intro, "see everything" or an empty strip choose nothing', () => {
+    assert.equal(settledShelfEntry(strip(16, 200, 366, 532)), -1);
+    assert.equal(settledShelfEntry(strip(-500, -300, -100, 66)), -1);
+    assert.equal(settledShelfEntry([]), -1);
   });
 });
 

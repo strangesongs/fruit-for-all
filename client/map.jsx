@@ -9,7 +9,7 @@ import { isOlderThanMonths } from './utils/timeAgo.js';
 import { TINY_MAX, MOBILE_MAX, getBottomChromePx } from './utils/breakpoints.js';
 import { familyOf, markSvg } from './utils/fruitFamilies.js';
 import { ripenessOf, buildViewSummary, lookForHints, MONTH_NAMES, distanceMiles } from './utils/pinSummary.js';
-import { buildShelf, shelfEnabled, SEARCH_AREA_MI } from './utils/seasonShelf.js';
+import { areaFromYou, buildShelf, shelfEnabled, SEARCH_AREA_MI } from './utils/seasonShelf.js';
 import { detectZoneFallback } from './utils/zoneFallback.js';
 import { popupPanDelta } from './utils/popupFit.js';
 import { LOCATE_OPTIONS, isAppleMobile, locateErrorMessage, parseLastLocation } from './utils/geolocation.js';
@@ -804,7 +804,11 @@ class Map extends Component {
         if (showSearchArea !== this.state.showSearchArea) this.setState({ showSearchArea });
         window.dispatchEvent(new CustomEvent('ffa:shelf', {
             detail: {
-                anchor: anchor ? { kind: anchor.kind, city: anchor.city || null } : { kind: 'none', city: null },
+                anchor: anchor ? {
+                    kind: anchor.kind,
+                    city: anchor.city || null,
+                    fromYou: anchor.kind === 'area' ? areaFromYou(this._personAnchor, anchor) : '',
+                } : { kind: 'none', city: null },
                 shelf,
                 loading: this.state.loading,
             },

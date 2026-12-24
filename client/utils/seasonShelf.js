@@ -9,6 +9,7 @@
 //   - anchored to the person, not the map: the caller passes the anchor
 import { ripenessOf, distanceMiles, noteSnippet } from './pinSummary.js';
 import { familyOf } from './fruitFamilies.js';
+import { compassWord } from './findPlacement.js';
 
 export const SHELF_SIZE = 5;
 export const WALK_MI = 1;
@@ -82,6 +83,18 @@ export function buildShelf(pins, anchor, month, { size = SHELF_SIZE, walkMi = WA
   return { tier: 'anywhere', walkCount: 0, entries: kinds.slice(0, size).map((g) => toEntry(g, false)) };
 }
 
+/**
+ * Which entry a swiped shelf came to rest on: the first one whose left edge is in view.
+ * @param {Array<{left: number, isEntry: boolean}>} items  the strip's children in order
+ *   (`left` from the strip's own left edge; the intro and "see everything" aren't entries)
+ * @returns {number} index among the entries, or -1: none, or the intro is what's showing
+ */
+export function settledShelfEntry(items, tolerance = 8) {
+  const first = (items || []).findIndex((it) => it.left >= -tolerance);
+  if (first < 0 || !items[first].isEntry) return -1;
+  return items.slice(0, first).filter((it) => it.isEntry).length;
+}
+
 /** The line under the entries that says how far the shelf reaches, or ''. */
 export function shelfReachText(shelf) {
   if (!shelf) return '';
@@ -98,14 +111,27 @@ export function shelfReachText(shelf) {
 }
 
 /**
+ * A searched area, from where the person is: "4 mi east of you", or "about 4 mi east
+ * of you" when that's a network guess. '' when we don't know, or they're under a mile away.
+ * (There are no place names: that would need reverse geocoding.)
+ */
+export function areaFromYou(person, area) {
+  if (!person || !area) return '';
+  const mi = distanceMiles(person, area);
+  if (mi == null || !Number.isFinite(mi) || mi < 1) return '';
+  const about = person.kind === 'precise' ? '' : 'about ';
+  return `${about}${Math.round(mi)} mi ${compassWord(person, area)} of you`;
+}
+
+/**
  * The running head's second line.
- * @param {{kind: 'precise'|'approx'|'area'|'none', city?: string|null}} anchor
+ * @param {{kind: 'precise'|'approx'|'area'|'none', city?: string|null, fromYou?: string}} anchor
  * @param {string} monthName  e.g. 'october'
  */
 export function shelfHeadText(anchor, monthName) {
   const kind = anchor && anchor.kind;
   if (kind === 'precise') return `in season near you · ${monthName}`;
-  if (kind === 'area') return `in season near here · ${monthName}`;
+  if (kind === 'area') return anchor.fromYou ? `${anchor.fromYou} · ${monthName}` : `in season in this area · ${monthName}`;
   if (kind === 'approx') return anchor.city ? `near ${String(anchor.city).toLowerCase()} (approx.)` : 'near you (approx.)';
   return `in season this ${monthName}`;
 }

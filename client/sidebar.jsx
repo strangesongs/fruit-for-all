@@ -5,7 +5,7 @@ import { API_BASE } from './utils/config.js';
 import { getTinyScreenGuestAuthState } from './utils/sidebarState.js';
 import { familyLabel, markSvg } from './utils/fruitFamilies.js';
 import { formatMiles, MONTH_NAMES, lookForHints } from './utils/pinSummary.js';
-import { shelfEnabled, shelfHeadText, shelfReachText } from './utils/seasonShelf.js';
+import { settledShelfEntry, shelfEnabled, shelfHeadText, shelfReachText } from './utils/seasonShelf.js';
 import { fetchWithRetry } from './utils/network.js';
 import AuthForm from './components/AuthForm.jsx';
 import AddFind from './components/AddFind.jsx';
@@ -154,6 +154,7 @@ export default class Sidebar extends React.Component {
         window.addEventListener('ffa:add-find', this.handleAddFindRequest);
         window.addEventListener('ffa:edit-find', this.handleEditFindRequest);
         window.addEventListener('ffa:notice', this.handleNoticeEvent);
+        window.addEventListener('ffa:find-saved', this.handleFindSavedEvent);
         window.addEventListener(SESSION_EXPIRED_EVENT, this.handleSessionExpired);
         this.loadAdminSummary();
     }
@@ -195,6 +196,8 @@ export default class Sidebar extends React.Component {
         window.removeEventListener('ffa:add-find', this.handleAddFindRequest);
         window.removeEventListener('ffa:edit-find', this.handleEditFindRequest);
         window.removeEventListener('ffa:notice', this.handleNoticeEvent);
+        window.removeEventListener('ffa:find-saved', this.handleFindSavedEvent);
+        clearTimeout(this._shelfSettle);
         clearTimeout(this._noticeTimer);
         window.removeEventListener(SESSION_EXPIRED_EVENT, this.handleSessionExpired);
         this.setBottomBarRef(null);
@@ -292,6 +295,37 @@ export default class Sidebar extends React.Component {
         }
         this.setState({ shelfIndex: index, shelfFolded: false });
         window.dispatchEvent(new CustomEvent('ffa:shelf-select', { detail: entry.nearest }));
+    };
+
+    // Swiping the shelf moves the map too: once it comes to rest, the first entry fully in
+    // view becomes the one you're on. Only a swipe counts (a finger moved, or a wheel), so
+    // a tap, or the shelf changing under you, never moves the map on its own.
+    handleShelfTouchStart = () => { this._shelfTouching = true; this._shelfSwiped = false; };
+
+    handleShelfTouchMove = () => { this._shelfSwiped = true; };
+
+    handleShelfTouchEnd = (e) => {
+        this._shelfTouching = false;
+        if (this._shelfSwiped) this.settleShelfSoon(e.currentTarget);
+    };
+
+    handleShelfScroll = (e) => {
+        if (this._shelfSwiped) this.settleShelfSoon(e.currentTarget);
+    };
+
+    settleShelfSoon = (list) => {
+        clearTimeout(this._shelfSettle);
+        this._shelfSettle = setTimeout(() => {
+            if (this._shelfTouching || !this._shelfSwiped || !list.isConnected) return;
+            this._shelfSwiped = false;
+            const box = list.getBoundingClientRect();
+            const index = settledShelfEntry([...list.children].map((li) => {
+                const r = li.getBoundingClientRect();
+                return { left: r.left - box.left, isEntry: li.hasAttribute('data-entry') };
+            }));
+            // Not chooseShelfEntry on the current one: that opens the find.
+            if (index >= 0 && index !== this.state.shelfIndex) this.chooseShelfEntry(index);
+        }, 180);
     };
 
     // Jelly: ‹ › step through the same five.
@@ -587,8 +621,17 @@ export default class Sidebar extends React.Component {
         }
     };
 
-    handleFilterChange = (e) => {
-        const fruitType = e.target.value;
+    handleFilterChange = (e) => this.applyFruitFilter(e.target.value);
+
+    // A find just added (or given another kind) that the fruit filter would hide: show
+    // every kind again, so the find you saved is there when the map opens it.
+    handleFindSavedEvent = (event) => {
+        const pin = event?.detail?.pin;
+        const { selectedFruitFilter } = this.state;
+        if (pin && selectedFruitFilter !== 'all' && pin.fruitType !== selectedFruitFilter) this.applyFruitFilter('all');
+    };
+
+    applyFruitFilter = (fruitType) => {
         this.setState({ selectedFruitFilter: fruitType });
         if (this.props.onFilterChange) {
             this.props.onFilterChange(fruitType);
@@ -941,7 +984,7 @@ export default class Sidebar extends React.Component {
         const on = i === this.state.shelfIndex;
         const meta = `${formatMiles(e.distanceMi)} · ${e.count} ${e.count === 1 ? 'find' : 'finds'}`;
         return (
-            <li key={e.fruitType} className={`shelf-entry${on ? ' is-current' : ''}`}>
+            <li key={e.fruitType} data-entry className={`shelf-entry${on ? ' is-current' : ''}`}>
                 <button type="button" className="shelf-entry__btn" onClick={() => this.chooseShelfEntry(i)}
                     aria-current={on ? 'true' : undefined}
                     aria-label={`${e.fruitType}, ${meta}${on ? ', open this find' : ''}`}>
@@ -999,7 +1042,10 @@ export default class Sidebar extends React.Component {
                             )}
                         </p>
                     )}
-                    <ol className="shelf-entries" aria-label="in season nearby, nearest first">
+                    <ol className="shelf-entries" aria-label="in season nearby, nearest first"
+                        onTouchStart={this.handleShelfTouchStart} onTouchMove={this.handleShelfTouchMove}
+                        onTouchEnd={this.handleShelfTouchEnd} onTouchCancel={this.handleShelfTouchEnd}
+                        onWheel={this.handleShelfTouchMove} onScroll={this.handleShelfScroll}>
                         {shelfIntro && (
                             <li className="shelf-entry shelf-entry--intro">
                                 <span className="shelf-intro__title">free fruit, growing in public.</span>
