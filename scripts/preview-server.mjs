@@ -308,7 +308,9 @@ app.post('/api/admin/reports/:id/handle', adminOnly, (req, res) => {
   record(hit.p, 'report-handled', req.adminUser.userName);
   return res.json({ success: true, counts: counts() });
 });
-app.post('/api/admin/pins/:pinId/:action(hide|restore|still-there)', adminOnly, (req, res) => {
+const ADMIN_PIN_ACTIONS = ['hide', 'restore', 'still-there'];
+app.post('/api/admin/pins/:pinId/:action', adminOnly, (req, res, next) => {
+  if (!ADMIN_PIN_ACTIONS.includes(req.params.action)) return next();
   const pin = pins.get(String(req.params.pinId).toLowerCase());
   const by = req.adminUser.userName;
   const at = new Date().toISOString();
@@ -332,7 +334,7 @@ app.post('/api/admin/pins/:pinId/:action(hide|restore|still-there)', adminOnly, 
   return res.json({ success: true, counts: counts() });
 });
 
-app.all('/api/*', (req, res) => res.status(404).json({ success: false, message: 'Not in the preview API' }));
+app.all('/api/{*path}', (req, res) => res.status(404).json({ success: false, message: 'Not in the preview API' }));
 
 // Map tiles, always through this server: Stadia with the key when there is one,
 // else (or when Stadia refuses, e.g. a 401 for an unregistered domain or a bad key)
@@ -343,8 +345,8 @@ async function fetchTile(url, headers = {}) {
   const r = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
   return { status: r.status, type: r.headers.get('content-type') || 'image/png', body: Buffer.from(await r.arrayBuffer()) };
 }
-app.get('/__tiles/*', async (req, res) => {
-  const rest = req.params[0]; // stamen_terrain/{z}/{x}/{y}.png
+app.get('/__tiles/{*path}', async (req, res) => {
+  const rest = req.params.path.join('/'); // stamen_terrain/{z}/{x}/{y}.png
   const m = /(\d+)\/(\d+)\/(\d+)(?:@2x)?\.png$/.exec(rest);
   try {
     if (STADIA_KEY) {
@@ -390,9 +392,10 @@ app.get('/find/:pinId', (req, res) => {
   const base = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.headers.host}`;
   return res.type('html').send(findPageHtml(html, strip(pin), { baseUrl: base }));
 });
-app.get('*', (req, res) => res.sendFile(path.join(DIST, 'index.html')));
+app.get('/{*path}', (req, res) => res.sendFile(path.join(DIST, 'index.html')));
 
-app.listen(PORT, () => {
+app.listen(PORT, (err) => {
+  if (err) throw err;
   console.log(`[preview] fruit for all (fake API, in memory) → http://localhost:${PORT}`);
   console.log(`[preview] map tiles: ${STADIA_KEY ? 'Stadia with STADIA_API_KEY, OpenStreetMap if Stadia refuses' : 'OpenStreetMap (no STADIA_API_KEY)'}`);
 });
