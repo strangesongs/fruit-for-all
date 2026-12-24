@@ -4,8 +4,9 @@
 //
 //   npm run build && npm run test:widths
 //   npm run test:widths -- --out shots/   (screenshots of every step land there)
+//   npm run test:widths -- --only 240     (one width; set PREVIEW_PORT to run two at once)
 //
-// Per width, three visits, and for each one:
+// Per width, a signed-out, a signed-in and an admin visit, and for each one:
 //   - the layout tree that width should render is there (shelf strip / shelf bar /
 //     sidebar signed out; FAB / auth bar / signed-in sidebar signed in),
 //   - nothing scrolls sideways (documentElement.scrollWidth ≤ the viewport),
@@ -14,7 +15,11 @@
 //   - a find opened from its link (/find/<id>): the popup card is inside the
 //     viewport and above the bottom bar, no map control sits on it, and its × is
 //     the element under a tap,
-//   - signed in, "add a find": the form's card is inside the viewport.
+//   - signed in, "add a find": the form's card is inside the viewport,
+//   - the Jelly's panel (signed out and in): on screen, or scrollable to its last row,
+//   - phones, the almanac (shelf and signed-in tab): on screen, columns not cut off,
+//   - your own find, "delete": the question's buttons are on the card and tappable,
+//   - /admin: every section and no error on desktop, the one-line note on phones.
 //
 // Needs Chromium for Playwright (CI: `npx playwright install --with-deps chromium`).
 // Exits 1 if anything failed, after printing every failure.
@@ -33,6 +38,8 @@ const HOME = { latitude: 34.07, longitude: -118.27 };   // where the sample find
 const outIdx = process.argv.indexOf('--out');
 const OUT = outIdx > 0 ? path.resolve(process.argv[outIdx + 1]) : null;
 if (OUT) fs.mkdirSync(OUT, { recursive: true });
+const onlyIdx = process.argv.indexOf('--only');
+const ONLY = onlyIdx > 0 ? Number(process.argv[onlyIdx + 1]) : null;
 
 export const SIZES = [
   { name: 'jelly', width: 240, height: 427, signedOut: '.shelf-strip', signedIn: '.mobile-fab' },
@@ -150,6 +157,77 @@ async function firstFindId(page) {
   return pins[0] && pins[0].pinId;
 }
 
+// Signs in through the fake API (a name starting with "admin" is an admin) and reloads.
+async function signIn(page, userName) {
+  await page.evaluate(async (name) => {
+    const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userName: name, password: 'preview' }) }).then((x) => x.json());
+    localStorage.setItem('ffa_auth_token', r.token);
+    localStorage.setItem('ffa_user', JSON.stringify(r.user));
+  }, userName);
+  await page.reload();
+}
+
+// Is the element (or something in it) what a tap on its middle would land on?
+async function tappable(page, selector) {
+  return page.evaluate((s) => {
+    const el = document.querySelector(s);
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    return !!hit && el.contains(hit);
+  }, selector);
+}
+
+// Clicks, or records that the thing to click wasn't there (the run carries on).
+async function tap(page, where, selector) {
+  const ok = await page.click(selector, { timeout: 5000 }).then(() => true, () => false);
+  check(where, ok, `could not tap ${selector}`);
+  await page.waitForTimeout(700);
+  return ok;
+}
+
+// The Jelly's floating panel: on screen, and its last row reachable by scrolling it.
+async function checkPanel(page, size, where, step) {
+  const m = await measure(page, ['.mobile-panel']);
+  inside(where, 'panel', m.boxes['.mobile-panel'], m);
+  noOverflow(where, m);
+  await shot(page, size, step);
+  const cut = await page.evaluate(() => {
+    const panel = document.querySelector('.mobile-panel');
+    if (!panel) return null;
+    panel.scrollTop = panel.scrollHeight;
+    const p = panel.getBoundingClientRect();
+    const last = panel.lastElementChild.getBoundingClientRect();
+    const out = { below: last.bottom - p.bottom, wide: panel.scrollWidth - panel.clientWidth };
+    panel.scrollTop = 0;
+    return out;
+  });
+  if (cut) {
+    check(where, cut.below <= 1, `the panel's last row is cut off by ${Math.round(cut.below)}px`);
+    check(where, cut.wide <= 1, `the panel's content is ${cut.wide}px too wide`);
+  }
+}
+
+async function checkAlmanac(page, size, where, step) {
+  const m = await measure(page, ['.almanac']);
+  const table = m.boxes['.almanac'];
+  inside(where, 'almanac', table, m);
+  noOverflow(where, m);
+  const months = await page.evaluate(() => {
+    const row = document.querySelector('.almanac__row:not(.almanac__row--head)');
+    if (!row) return null;
+    const cells = [...row.querySelectorAll('.almanac__cell')].map((c) => c.getBoundingClientRect());
+    return { n: cells.length, right: Math.max(...cells.map((c) => c.right)), narrow: Math.min(...cells.map((c) => c.width)) };
+  });
+  check(where, !!months && months.n === 12, `expected 12 months in a row, got ${months ? months.n : 'no rows'}`);
+  if (months && table) {
+    check(where, months.right <= table.right + 1, 'december is cut off');
+    check(where, months.narrow > 4, `month cells are ${Math.round(months.narrow)}px wide`);
+  }
+  await shot(page, size, step);
+}
+
 async function runSize(browser, size) {
   const tag = `${size.width}×${size.height}`;
 
@@ -164,6 +242,14 @@ async function runSize(browser, size) {
     check(where, m.boxes[size.signedOut] && m.boxes[size.signedOut].shown, `expected ${size.signedOut}`);
     noOverflow(where, m);
     await shot(page, size, 'landing');
+
+    if (size.name === 'jelly') {
+      const w = `${tag} panel, signed out`;
+      if (await tap(page, w, '.shelf-strip .shelf-head__name')) await checkPanel(page, size, w, 'panel');
+    } else if (size.width <= 768) {
+      const w = `${tag} almanac on the shelf`;
+      if (await tap(page, w, '.shelf-foot .shelf-head__link >> text=the almanac')) await checkAlmanac(page, size, w, 'almanac');
+    }
 
     // 2. A find opened from its link.
     const id = await firstFindId(page);
@@ -201,19 +287,25 @@ async function runSize(browser, size) {
     const { context, page, errors } = await newPage(browser, size);
     const where = `${tag} signed in`;
     await page.goto(BASE + '/');
-    await page.evaluate(async () => {
-      const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userName: 'widths', password: 'preview' }) }).then((x) => x.json());
-      localStorage.setItem('ffa_auth_token', r.token);
-      localStorage.setItem('ffa_user', JSON.stringify(r.user));
-    });
-    await page.reload();
+    await signIn(page, 'widths');
     await page.waitForSelector(size.signedIn, { timeout: 10000 }).catch(() => {});
     await page.waitForTimeout(1500);
     const m = await measure(page, [size.signedIn]);
     check(where, m.boxes[size.signedIn] && m.boxes[size.signedIn].shown, `expected ${size.signedIn}`);
     noOverflow(where, m);
     await shot(page, size, 'signed-in');
+
+    if (size.name === 'jelly') {
+      const w = `${tag} panel, signed in`;
+      if (await tap(page, w, '.mobile-fab')) {
+        await checkPanel(page, size, w, 'panel-signed-in');
+        await tap(page, w, '.mobile-fab');
+      }
+    } else if (size.width <= 768) {
+      const w = `${tag} almanac tab`;
+      if (!(await page.$('#bar-tab-almanac'))) await tap(page, w, '.auth-bar .bar-handle');
+      if (await tap(page, w, '#bar-tab-almanac')) await checkAlmanac(page, size, w, 'almanac-signed-in');
+    }
 
     const w2 = `${tag} add a find`;
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('ffa:add-find')));
@@ -223,16 +315,91 @@ async function runSize(browser, size) {
     inside(w2, 'add-a-find card', am.boxes['.add-find-card'], am);
     noOverflow(w2, am);
     await shot(page, size, 'add-find');
+
+    // 4. Your own find: "delete" asks inside the popup, on screen (never confirmed here).
+    const w3 = `${tag} delete question`;
+    const mine = await page.evaluate(async (at) => {
+      const r = await fetch('/api/pins', { method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('ffa_auth_token')}` },
+        body: JSON.stringify({ coordinates: at, fruitType: 'pomegranate',
+          notes: 'two trees on the parkway by the blue house. the lower branches reach over the pavement, so there is plenty without a ladder.' }) });
+      return (await r.json()).pin;
+    }, { lat: HOME.latitude - 0.002, lng: HOME.longitude + 0.003 });
+    check(w3, !!mine, 'could not add a find to delete');
+    if (mine) {
+      await page.goto(`${BASE}/find/${mine.pinId}`);
+      await page.waitForSelector('.pin-actions .delete-pin-btn', { timeout: 10000 }).catch(() => {});
+      await page.waitForTimeout(2000);
+      if (await tap(page, w3, '.pin-actions .delete-pin-btn')) {
+        const yes = '.pin-actions--confirm .delete-pin-btn--confirm';
+        const no = '.pin-actions--confirm .delete-pin-btn:not(.delete-pin-btn--confirm)';
+        const dm = await measure(page, ['.leaflet-popup-content-wrapper', yes, no]);
+        const bottomInset = size.width <= 360 ? 0 : dm.chrome;
+        inside(w3, 'popup card', dm.boxes['.leaflet-popup-content-wrapper'], dm, { bottomInset });
+        for (const [label, sel] of [['"delete" button', yes], ['"keep" button', no]]) {
+          inside(w3, label, dm.boxes[sel], dm, { bottomInset });
+          check(w3, await tappable(page, sel), `${label} is cut off or covered`);
+        }
+        noOverflow(w3, dm);
+        await shot(page, size, 'delete-question');
+      }
+    }
+    noErrors(where, errors);
+    await context.close();
+  }
+
+  // 5. The command center.
+  {
+    const { context, page, errors } = await newPage(browser, size);
+    const where = `${tag} /admin`;
+    await page.goto(BASE + '/');
+    await signIn(page, 'admin-widths');
+    await page.waitForTimeout(1000);
+    await firstFindId(page);   // makes sure the sample finds and reports exist
+    await page.goto(BASE + '/admin');
+    const root = size.width >= 768 ? '.admin-page' : '.admin-narrow';
+    await page.waitForSelector(root, { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(1000);
+    const m = await measure(page, [root]);
+    check(where, m.boxes[root] && m.boxes[root].shown, `expected ${root}`);
+    noOverflow(where, m);
+    const a = await page.evaluate((sel) => {
+      const el = document.querySelector(sel);
+      return el && {
+        wide: el.scrollWidth - el.clientWidth,
+        text: el.innerText,
+        sections: [...el.querySelectorAll('.admin-section')].map((x) => x.getAttribute('aria-labelledby')),
+        reports: el.querySelectorAll('.admin-report').length,
+        alerts: [...el.querySelectorAll('[role="alert"]')].map((x) => x.innerText),
+      };
+    }, root);
+    if (a) {
+      check(where, a.wide <= 1, `the page's content is ${a.wide}px too wide`);
+      check(where, a.alerts.length === 0, `shows an error: ${a.alerts.join(' / ')}`);
+      if (size.width >= 768) {
+        const want = ['reports', 'activity', 'review', 'seasons'];
+        check(where, want.every((s) => a.sections.includes(s)), `sections: expected ${want.join(', ')}, got ${a.sections.join(', ')}`);
+        check(where, a.reports > 0, 'the sample reports are missing');
+      } else {
+        check(where, /for a computer/.test(a.text) && a.sections.length === 0, 'expected only the "for a computer" note');
+      }
+    }
+    await shot(page, size, 'admin');
     noErrors(where, errors);
     await context.close();
   }
 }
 
 async function main() {
+  const sizes = SIZES.filter((s) => !ONLY || s.width === ONLY);
+  if (!sizes.length) {
+    console.error(`[widths] --only takes one of ${SIZES.map((s) => s.width).join(', ')}`);
+    process.exit(1);
+  }
   const server = await startPreview();
   const browser = await chromium.launch();
   try {
-    for (const size of SIZES) {
+    for (const size of sizes) {
       await runSize(browser, size);
       console.log(`[widths] ${size.width}×${size.height} done`);
     }
