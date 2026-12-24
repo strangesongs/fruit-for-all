@@ -29,5 +29,17 @@ if (html === before || !html.includes(jsFile) || !html.includes(cssFile)) {
   throw new Error('build-html: could not rewrite index.css / index.js references in the template');
 }
 fs.writeFileSync(path.join(DIST, 'index.html'), html);
+
+// The service worker saves these on the first visit, so the app opens without a signal.
+// Not the command center: only admins on a computer ever load it.
+const buildFiles = outputs.map(([k]) => path.basename(k))
+  .filter((k) => /\.(?:js|css)$/.test(k) && !k.startsWith('AdminPage-'))
+  .map((k) => `/${k}`);
+const SW = path.join(DIST, 'sw.js');
+const sw = fs.readFileSync(SW, 'utf8');
+const swOut = sw.replace('[/* build-files */]', JSON.stringify(buildFiles));
+if (swOut === sw) throw new Error('build-html: no build-files marker in client/sw.js');
+fs.writeFileSync(SW, swOut);
+
 fs.rmSync(META); // build metadata is not for serving
 console.log(`build-html: index.html → /${jsFile}, /${cssFile}`);
