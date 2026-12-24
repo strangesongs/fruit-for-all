@@ -36,7 +36,7 @@ export const FRUIT_SEASONS = {
   
   plum: {
     zones: {
-      10: [5, 6, 7],
+      10: [6, 7, 8, 9],
       9: [6, 7, 8],
       8: [7, 8],
       7: [8, 9],  // Philadelphia 7b (docs/season-sources.md, zone 7)
@@ -103,7 +103,7 @@ export const FRUIT_SEASONS = {
   
   tangerine: {
     zones: {
-      10: [11, 12, 1, 2],
+      10: [11, 12, 1, 2, 3],
       9: [12, 1, 2, 3],
     }
   },
@@ -131,7 +131,7 @@ export const FRUIT_SEASONS = {
   
   pear: {
     zones: {
-      10: [7, 8, 9],
+      10: [8, 9, 10],
       9: [8, 9, 10],
       8: [8, 9, 10],
       7: [9, 10],  // Philadelphia 7b (docs/season-sources.md, zone 7)
@@ -154,7 +154,7 @@ export const FRUIT_SEASONS = {
   
   raspberry: {
     zones: {
-      10: [5, 6, 7],
+      10: [6, 7, 8, 9, 10],
       9: [6, 7, 8],
       8: [6, 7, 8],
       7: [6, 7, 9, 10],  // Philadelphia 7b (docs/season-sources.md, zone 7)
@@ -266,7 +266,7 @@ export const FRUIT_SEASONS = {
   // Other
   grape: {
     zones: {
-      10: [7, 8, 9],
+      10: [7, 8, 9, 10],
       9: [8, 9, 10],
       8: [9, 10],
       7: [9, 10],  // Philadelphia 7b (docs/season-sources.md, zone 7)
