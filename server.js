@@ -50,6 +50,11 @@ app.use(
 );
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+// Express 5 leaves req.body undefined when a request has no body; handlers expect an object.
+app.use((req, _res, next) => {
+  req.body ??= {};
+  next();
+});
 
 // CORS configuration based on environment
 const allowedOrigins = process.env.ALLOWED_ORIGINS
@@ -259,7 +264,12 @@ process.on('unhandledRejection', (reason) => {
 // Boot
 createAppWithRateLimiters()
   .then(() => {
-    app.listen(PORT, () => {
+    app.listen(PORT, (err) => {
+      // Express 5 hands listen errors (e.g. the port is taken) to this callback.
+      if (err) {
+        console.error('Failed to start server', err);
+        process.exit(1);
+      }
       console.log(`Server listening on port: ${PORT}`);
       // Which data this instance talks to — the first thing to check when prod and local disagree.
       console.log(

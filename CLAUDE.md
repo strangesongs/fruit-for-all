@@ -25,8 +25,8 @@ npm test         # node --test tests/server/*.test.js tests/client/*.test.js
 
 | Layer | Tech |
 |---|---|
-| Client | React 18 **class components**, react-leaflet 4 / Leaflet 1.9, bundled by esbuild (no framework, no router) |
-| Server | Express 4, helmet, compression, express-rate-limit (in-memory, or Redis via `REDIS_URL`) |
+| Client | React 19 **class components**, react-leaflet 5 / Leaflet 1.9, bundled by esbuild (no framework, no router) |
+| Server | Express 5 (route patterns: no inline regex, wildcards are `/{*path}`; `req.body` defaults to `{}` in server.js), helmet, compression, express-rate-limit (in-memory, or Redis via `REDIS_URL`) |
 | Data | **Postgres 18 + PostGIS on Railway** since Oct 25, 2026 (`ffa-production`; `ffa-dev` for local work), raw `pg` (no ORM), schema in `server/db/migrations/`. The DynamoDB code was removed in Nov 2026 (PR 5); the old tables (`LoquatUsers`, `LoquatPins`) still exist in AWS, untouched, until the owner deletes them |
 | Auth | bcrypt (12 rounds) + stateless 7-day JWT stored in `localStorage` (`ffa_auth_token`, `ffa_user`) |
 | Email | Resend (optional; it's skipped if `RESEND_API_KEY` is unset) |
@@ -144,7 +144,7 @@ The approved plan is the "Postgres migration plan" doc (owner approved every rec
 - React **class components** (repo convention; PinPopup/SeasonStrip are function components and that's fine). Lowercase identifiers. Prettier is installed.
 - Client fetches go through `fetchWithRetry` with an `AbortController` registered on the component; always prefix with `API_BASE` (empty in prod, `http://localhost:8080` in dev).
 - Sidebar ↔ Map communicate via refs from `App` **and** window CustomEvents (`ffa:pins-summary`, `ffa:nearest-good-bet`).
-- Server handlers: validate input types **before** using string methods, and wrap the whole body in try/catch. An exception thrown in an async Express 4 handler is an unhandled rejection that kills the Node process.
+- Server handlers: validate input types **before** using string methods, and wrap the whole body in try/catch. Express 5 forwards a rejected handler to the error middleware, but that answers a bare 500.
 - Pin-list failures (either store) throw `PinsQueryError` → handlers return 503 via `sendPinsError` (never an empty map).
 - Users-table failures throw `UsersQueryError` (never `null`/`false`, which read as "no such user"). Messages meant for people are `UserError`; auth handlers send those as-is and answer anything else with a generic 500 (`sendAuthError`).
 - Public responses must never include `submittedBy` or reports: use `toPublicPin` (pinsController.js).
