@@ -10,7 +10,7 @@ Live at **[fruitforall.app](https://fruitforall.app)** &nbsp;·&nbsp; questions?
 
 - Browse a live map of user-submitted fruit trees
 - Sign up and add fruit near your current location
-- Filter by fruit type
+- Show one kind of fruit at a time
 - Anyone (no account required) can browse the map
 
 ## stack

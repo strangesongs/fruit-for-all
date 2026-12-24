@@ -15,7 +15,7 @@ npm test         # node --test tests/server/*.test.js tests/client/*.test.js
 
 - **Trying a branch on a phone without production:** `npm run build && npm run preview` serves `dist/` on :4173 with a fake in-memory API (`scripts/preview-server.mjs`): any username signs in (`admin…` = admin), sample finds appear near you, the real validation runs, nothing reaches a database. iPhone Safari only shares location over https: tunnel it (`cloudflared tunnel --url http://localhost:4173`). Tiles go through the preview server: Stadia with `STADIA_API_KEY` from `.env`, else OpenStreetMap's tiles (it logs Stadia's status once if the key is refused).
 
-- **Width matrix:** `npm run build && npm run test:widths` (`scripts/width-matrix.mjs`; `-- --out dir/` keeps screenshots) drives the built app in headless Chromium at 240×427, 375×667, 393×852 and 1280×800 against the preview server: the right layout tree signed out and in, no sideways scroll, no console errors, a find's popup (`/find/<id>`) on screen, above the bar and clear of the map controls, the add-a-find card on screen, the Jelly panel, the almanac (shelf and signed-in tab), your own find's delete question, and `/admin` (the note below 768). `-- --only 240` runs one width (with its own `PREVIEW_PORT`, several can run at once). CI runs it after the build and keeps the screenshots as the `width-shots` artifact. Locally it needs Chromium for Playwright (`npx playwright install chromium`).
+- **Width matrix:** `npm run build && npm run test:widths` (`scripts/width-matrix.mjs`; `-- --out dir/` keeps screenshots) drives the built app in headless Chromium at 240×427, 375×667, 393×852 and 1280×800 against the preview server: the right layout tree signed out and in, no sideways scroll, no console errors, a find's popup (`/find/<id>`) on screen, above the bar and clear of the map controls, the add-a-find card on screen, the Jelly panel, the fruit filter (signed out and in), the almanac (shelf and signed-in tab), your own find's delete question, and `/admin` (the note below 768). `-- --only 240` runs one width (with its own `PREVIEW_PORT`, several can run at once). CI runs it after the build and keeps the screenshots as the `width-shots` artifact. Locally it needs Chromium for Playwright (`npx playwright install chromium`).
 - The pre-commit hook (husky) runs `npm test`. CI runs tests, a build, the width matrix, and `npm audit` (warn only).
 - Node 22 (pinned: `.nvmrc`, `engines`, CI). ESM throughout (`"type": "module"`).
 - **Do not "simplify" the `NODE_ENV` quoting in package.json** (`\\\"production\\\"`). esbuild needs a JS string literal; without it React crashes with `development is not defined`.
@@ -45,8 +45,8 @@ server/utils/                 html.js (escapeHtml), profanity.js, confirmDedup.j
 client/index.js               entry: App wires Sidebar ↔ Map via refs; /reset-password renders ResetPassword; /admin renders AdminPage (lazy)
 client/sidebar.jsx            ALL non-map UI (~1.5k lines): auth state + handlers, filters, three layouts (renders AddFind)
 client/map.jsx                Leaflet map, pin loading/merging, clustering, popups, locate-me, "nearest good bet"
-client/components/            AddFind.jsx (add / edit a find: locate → place → details → kinds; see below), PinPopup.jsx (catalog-entry popup), AuthForm.jsx (sign in / register / forgot password for all three layouts; `variant` = bar | panel | desktop, state stays in Sidebar), SeasonStrip.jsx (now unused), AdminPage.jsx (the command center, /admin; styles admin.css); AddFruitPopup/MapControls are EMPTY placeholders
-client/utils/                 auth, cache, network (fetchWithRetry), clustering, fruitList (+ FRUIT_ALIASES), kindSearch, findPlacement (nudge range, shared with server), fruitSeasons, fruitFamilies (marks), pinSummary (ripeness, view summary), zoneFallback (shared with server), breakpoints, …
+client/components/            AddFind.jsx (add / edit a find: locate → place → details → kinds; see below), KindFilter.jsx (the fruit filter; see below), PinPopup.jsx (catalog-entry popup), AuthForm.jsx (sign in / register / forgot password for all three layouts; `variant` = bar | panel | desktop, state stays in Sidebar), SeasonStrip.jsx (now unused), AdminPage.jsx (the command center, /admin; styles admin.css); AddFruitPopup/MapControls are EMPTY placeholders
+client/utils/                 auth, cache, network (fetchWithRetry), clustering, fruitList (+ FRUIT_ALIASES), kindSearch, kindFilter (the fruit filter), findPlacement (nudge range, shared with server), fruitSeasons, fruitFamilies (marks), pinSummary (ripeness, view summary), zoneFallback (shared with server), breakpoints, …
 client/stylesheets/           sidebar.css (tokens + every non-map layout), map.css (Leaflet overrides, controls, popups)
 client/sw.js                  service worker (production only): network-first navigations, cache-first static assets
 ```
@@ -84,6 +84,14 @@ Rules:
 - `PATCH /api/pins/:id` takes any of `notes`, `fruitType`, `coordinates` (validated by `validatePinUpdate` before anything else); a move re-detects the zone. The client sends only what changed.
 - Delete asks inside the popup (no `confirm()`); every add/edit/delete error is shown in place (`saveErrorMessage`), never `alert()`.
 - FRUIT_LIST is ~240 kinds. New kinds need a family (tested); medicinal ones also need season data. Kinds without season data say "season varies" and stay off the in-season shelf. Other names (`FRUIT_ALIASES`, e.g. pineapple guava → feijoa) are search-only: what's saved is the list name.
+
+## The fruit filter (Dec 2026)
+
+- `client/components/KindFilter.jsx` ("show me only…", styles `kindFilter.css`, card and rows shared with add-a-find) is rendered by every layout through `renderAddFruitPopup()` while `state.filterOpen`; `body.ffa-filtering` hides the layout's chrome. One kind at a time; `ALL_KINDS` (`'all'`) = off. The rules are pure in `client/utils/kindFilter.js` (tested).
+- It offers what the map publishes in `ffa:pins-summary`: `kinds` (in view, with counts, in season first) and `kindsFurther` (loaded but not in view, nearest first; picking one moves the map there, `ffa:show-spot`). More than `SEARCH_ABOVE` (8) kinds adds a search that knows other names.
+- Ways in: "filter" in the shelf's foot (signed-out phones), `renderFilterOpener()` in the open bar, the Jelly panel and the desktop sidebar. Openers carry `data-filter-open` (focus returns there).
+- **A filter that's on must always say so on screen, with a way back:** the opener names it and has a ×; the shelf says "only fig · show every kind", folded or not; the collapsed bar's subline; the Jelly's `.filter-chip` by the FAB; the desktop pin count.
+- With it on, the season shelf becomes that kind's nearest finds, in season or not (`buildKindShelf`: an entry is one find, with an `id`), because the map hides everything else.
 
 ## A link per find, and reports (Oct 2026)
 
