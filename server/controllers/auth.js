@@ -217,3 +217,84 @@ export const resetPassword = async (req, res) => {
     sendAuthError(res, error, 400, 'Could not reset your password. Please try again.', 'resetPassword');
   }
 };
+
+// ── account settings (signed in; each asks for the current password) ──
+// A wrong password answers 400, never 401: the app reads a 401 as "signed out".
+
+/** A short note about a change to someone's account. Best-effort: it never fails the change. */
+function sendAccountEmail(to, subject, lines, label) {
+  if (!resend || !to) return;
+  const appUrl = emailBaseUrl();
+  resend.emails.send({
+    from: 'fruit for all <noreply@fruitforall.app>',
+    to,
+    subject,
+    html: `
+      <div style="font-family: Georgia, serif; max-width: 480px; margin: 0 auto; padding: 32px; color: #2a2420;">
+        <h2 style="color: #5b3a5e; margin-bottom: 4px;">fruit for all</h2>
+        <p style="color: #66584c; font-size: 0.85rem; margin-top: 0;">open source orchard</p>
+        <hr style="border: none; border-top: 1px solid #c4b49b; margin: 24px 0;" />
+        ${lines.map((l) => `<p>${escapeHtml(l)}</p>`).join('\n        ')}
+        <p>questions? <a href="mailto:admin@fruitforall.app" style="color: #5b3a5e;">admin@fruitforall.app</a></p>
+        <hr style="border: none; border-top: 1px solid #c4b49b; margin: 24px 0;" />
+        <p style="font-size: 0.8rem; text-align: center;"><a href="${appUrl}" style="color: #5b3a5e;">fruitforall.app</a></p>
+      </div>
+    `,
+  }).then(logEmailResult(label)).catch((err) => console.error(`[EMAIL] ${label} failed:`, err.message));
+}
+
+// POST /api/auth/change-password { currentPassword, newPassword }
+export const changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    const user = await db.changePassword(req.user.userName, currentPassword, newPassword);
+    res.json({ success: true, message: 'Password changed' });
+    sendAccountEmail(user.email, 'your fruit for all password was changed', [
+      `hi ${user.userName},`,
+      "your password was just changed. if that was you, there's nothing to do.",
+      "if it wasn't, use “forgot password?” on the sign-in form to set a new one, and let us know.",
+    ], 'Password changed');
+  } catch (error) {
+    sendAuthError(res, error, 400, 'Could not change your password. Please try again.', 'changePassword');
+  }
+};
+
+// POST /api/auth/change-email { password, email }: a new token too, since it carries the email.
+export const changeEmail = async (req, res) => {
+  try {
+    const { password, email } = req.body;
+    const { user, oldEmail } = await db.changeEmail(req.user.userName, password, email);
+    res.json({
+      success: true,
+      message: 'Email changed',
+      user: { userName: user.userName, email: user.email, lastLogin: user.lastLogin, isAdmin: user.isAdmin || false },
+      token: generateToken(user),
+    });
+    sendAccountEmail(user.email, 'this is now your fruit for all email', [
+      `hi ${user.userName},`,
+      'this is now the email for your fruit for all account. password resets will come here.',
+    ], 'Email changed (new address)');
+    sendAccountEmail(oldEmail, 'your fruit for all email was changed', [
+      `hi ${user.userName},`,
+      "the email on your account was just changed to another address, so we won't write to this one again.",
+      "if that wasn't you, let us know.",
+    ], 'Email changed (old address)');
+  } catch (error) {
+    sendAuthError(res, error, 400, 'Could not change your email. Please try again.', 'changeEmail');
+  }
+};
+
+// POST /api/auth/delete-account { password }
+export const deleteAccount = async (req, res) => {
+  try {
+    const user = await db.deleteAccount(req.user.userName, req.body.password);
+    res.json({ success: true, message: 'Account deleted' });
+    sendAccountEmail(user.email, 'your fruit for all account is deleted', [
+      `hi ${user.userName},`,
+      'your account is deleted. finds you added stay on the map, without your name.',
+      'thanks for sharing them.',
+    ], 'Account deleted');
+  } catch (error) {
+    sendAuthError(res, error, 400, 'Could not delete your account. Please try again.', 'deleteAccount');
+  }
+};

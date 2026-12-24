@@ -1,0 +1,76 @@
+/* ── Account settings (components/AccountSettings.jsx) ─────────────────────────
+   The add-a-find card (addFind.css), with a short list and plain fields. */
+
+.account-form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
+}
+.account-who {
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+.account-email,
+.account-hint {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+.account-hint { margin-top: 4px; font-size: 13px; }
+
+.account-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.account-list li { margin: 0; padding: 0; }
+.account-row {
+    width: 100%;
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px;
+    box-sizing: border-box;
+    background: none;
+    color: var(--text);
+    border: none;
+    border-top: 1px dotted var(--border);
+    font-family: var(--font);
+    font-size: 17px;
+    text-align: left;
+    cursor: pointer;
+}
+.account-row:hover { background: var(--card-hover); }
+.account-row:focus-visible { outline: 2px solid var(--fig); outline-offset: -2px; }
+.account-row__chev { font-size: 24px; line-height: 1; color: var(--text-muted); }
+
+.account-input {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    background: var(--paper);
+    color: var(--text);
+    border: 1px solid var(--text-muted);
+    border-radius: 2px;
+    font-family: var(--font);
+    font-size: 16px; /* ≥ 16px: iOS zooms the page on smaller inputs */
+}
+.account-input:focus { outline: 2px solid var(--fig); outline-offset: 1px; }
+.account-delete { flex: 1 1 auto; }
+
+/* The way in, on desktop: under logout */
+.account-entry { margin: 10px 0 0; text-align: center; }
+.account-entry .secondary-link { color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 360px) {
+    .add-find-card.account-card { max-height: calc(var(--app-viewport-height, 100vh) - 16px); }
+    .account-card .add-find-outline { padding: 0 8px; }
+    .account-entry { margin: 4px 0 0; }
+    .account-entry .secondary-link { min-height: 32px; padding: 4px 8px; }
+}

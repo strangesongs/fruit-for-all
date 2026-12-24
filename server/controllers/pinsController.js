@@ -83,6 +83,10 @@ export const createPin = async (req, res) => {
         .catch((err) => console.error('[EMAIL] Pin notification failed:', err.message));
     }
   } catch (error) {
+    // The account was deleted (on another device) while this one stayed signed in.
+    if (error?.cause?.code === '23503') {
+      return res.status(401).json({ success: false, message: 'Invalid or expired token.' });
+    }
     console.error('Error in createPin controller:', error);
     res.status(500).json({ success: false, message: 'Internal server error' });
   }

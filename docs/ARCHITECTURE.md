@@ -16,7 +16,7 @@ This document describes how **fruit for all** is structured at runtime. For how 
 |-------|------|
 | [`server.js`](../server.js) | Helmet, compression, CORS, static files, `express-rate-limit` (in-memory or Redis), route wiring. |
 | [`server/controllers/index.js`](../server/controllers/index.js) | Composes the default `controllers` object. |
-| [`server/controllers/auth.js`](../server/controllers/auth.js) | Register, login, `verifyToken` middleware, get user, save pins, password reset. |
+| [`server/controllers/auth.js`](../server/controllers/auth.js) | Register, login, `verifyToken` middleware, get user, password reset, account settings (change password / email, delete account). |
 | [`server/controllers/pinsController.js`](../server/controllers/pinsController.js) | Create/read/update/delete pins, IP geolocation, public and authed list endpoints. |
 | [`server/schemas/pg/users.js`](../server/schemas/pg/users.js) | Users, password reset (hashed tokens), bcrypt. |
 | [`server/schemas/pg/pins.js`](../server/schemas/pg/pins.js) | Find CRUD, `getAllPins` (map boxes, cursor). On a database failure, throws `PinsQueryError` — handlers return **503** with a generic message, not an empty map. |

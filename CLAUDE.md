@@ -2,7 +2,7 @@
 
 A mobile-first community map of free street fruit ("open source orchard"). Live at https://fruitforall.app. GPL-3.0.
 
-Guests can browse the map, share a find (`/find/<id>`) and report a problem with one. Signed-in users can add a find where they're standing (nudging the pin up to ~100 m to the tree), edit its notes, kind and spot, delete it, and filter to "my pins". Anyone can tap "still good?" to confirm a pin.
+Guests can browse the map, share a find (`/find/<id>`) and report a problem with one. Signed-in users can add a find where they're standing (nudging the pin up to ~100 m to the tree), edit its notes, kind and spot, delete it, and filter to "my pins". They can also change their password or email, or delete their account. Anyone can tap "still good?" to confirm a pin.
 
 ## Commands
 
@@ -15,7 +15,7 @@ npm test         # node --test tests/server/*.test.js tests/client/*.test.js
 
 - **Trying a branch on a phone without production:** `npm run build && npm run preview` serves `dist/` on :4173 with a fake in-memory API (`scripts/preview-server.mjs`): any username signs in (`admin…` = admin), sample finds appear near you, the real validation runs, nothing reaches a database. iPhone Safari only shares location over https: tunnel it (`cloudflared tunnel --url http://localhost:4173`). Tiles go through the preview server: Stadia with `STADIA_API_KEY` from `.env`, else OpenStreetMap's tiles (it logs Stadia's status once if the key is refused).
 
-- **Width matrix:** `npm run build && npm run test:widths` (`scripts/width-matrix.mjs`; `-- --out dir/` keeps screenshots) drives the built app in headless Chromium at 240×427, 375×667, 393×852 and 1280×800 against the preview server: the right layout tree signed out and in, no sideways scroll, no console errors, a find's popup (`/find/<id>`) on screen, above the bar and clear of the map controls, the add-a-find card on screen, the Jelly panel, the almanac (shelf and signed-in tab), your own find's delete question, and `/admin` (the note below 768). `-- --only 240` runs one width (with its own `PREVIEW_PORT`, several can run at once). CI runs it after the build and keeps the screenshots as the `width-shots` artifact. Locally it needs Chromium for Playwright (`npx playwright install chromium`).
+- **Width matrix:** `npm run build && npm run test:widths` (`scripts/width-matrix.mjs`; `-- --out dir/` keeps screenshots) drives the built app in headless Chromium at 240×427, 375×667, 393×852 and 1280×800 against the preview server: the right layout tree signed out and in, no sideways scroll, no console errors, a find's popup (`/find/<id>`) on screen, above the bar and clear of the map controls, the add-a-find card and account settings on screen, the Jelly panel, the almanac (shelf and signed-in tab), your own find's delete question, and `/admin` (the note below 768). `-- --only 240` runs one width (with its own `PREVIEW_PORT`, several can run at once). CI runs it after the build and keeps the screenshots as the `width-shots` artifact. Locally it needs Chromium for Playwright (`npx playwright install chromium`).
 - The pre-commit hook (husky) runs `npm test`. CI runs tests, a build, the width matrix, and `npm audit` (warn only).
 - Node 22 (pinned: `.nvmrc`, `engines`, CI). ESM throughout (`"type": "module"`).
 - **Do not "simplify" the `NODE_ENV` quoting in package.json** (`\\\"production\\\"`). esbuild needs a JS string literal; without it React crashes with `development is not defined`.
@@ -84,6 +84,13 @@ Rules:
 - `PATCH /api/pins/:id` takes any of `notes`, `fruitType`, `coordinates` (validated by `validatePinUpdate` before anything else); a move re-detects the zone. The client sends only what changed.
 - Delete asks inside the popup (no `confirm()`); every add/edit/delete error is shown in place (`saveErrorMessage`), never `alert()`.
 - FRUIT_LIST is ~240 kinds. New kinds need a family (tested); medicinal ones also need season data. Kinds without season data say "season varies" and stay off the in-season shelf. Other names (`FRUIT_ALIASES`, e.g. pineapple guava → feijoa) are search-only: what's saved is the list name.
+
+## Account settings (Dec 2026)
+
+- `client/components/AccountSettings.jsx` (styles `account.css`, on top of the add-a-find card) is rendered by every layout through `Sidebar.renderAddFruitPopup()` while `state.accountOpen`; the way in is "account" in the signed-in bar's last row and "account settings" under logout on the Jelly and desktop. Form checks: `client/utils/accountForm.js`, using the server's own rules.
+- `POST /api/auth/change-password | change-email | delete-account` (own rate limit, `account`): each asks for the **current password** again. A wrong one answers **400, never 401** (the app reads 401 as "signed out"). Changing the password or email drops any reset link already sent, and each change emails the person (the old address too when the email changes).
+- Deleting keeps the account's finds on the map with no name: `pins.submitted_by` is null (`004_delete_account.sql`), so **`submittedBy` can be null** everywhere; the command center shows "a deleted account" (`NO_ACCOUNT`). Admin accounts can't be deleted this way. A device still signed in to a deleted account gets a 401 when it adds a find.
+- Tokens are stateless: other devices stay signed in until theirs runs out (up to 7 days), after a password change too.
 
 ## A link per find, and reports (Oct 2026)
 

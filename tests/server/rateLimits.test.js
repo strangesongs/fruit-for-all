@@ -25,6 +25,9 @@ describe('auth rate limits are split by action', () => {
       '/api/auth/register': 'registerLimiter',
       '/api/auth/forgot-password': 'resetLimiter',
       '/api/auth/reset-password': 'resetLimiter',
+      '/api/auth/change-password': 'accountLimiter',
+      '/api/auth/change-email': 'accountLimiter',
+      '/api/auth/delete-account': 'accountLimiter',
     };
     for (const [route, limiter] of Object.entries(routes)) {
       const line = serverSource.split('\n').find((l) => l.includes(`'${route}'`));

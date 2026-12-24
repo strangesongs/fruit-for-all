@@ -4,6 +4,7 @@
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import * as pgUsers from '../../server/schemas/pg/users.js';
+import * as pgPins from '../../server/schemas/pg/pins.js';
 import { UserError, UsersQueryError } from '../../server/schemas/errors.js';
 import * as db from '../../server/schemas/schemas.js';
 import { openTestSchema, skipReason } from './pgTestDb.js';
@@ -136,6 +137,69 @@ describe('users on postgres', { skip: skipReason }, () => {
     assert.equal((await pgUsers.getUser('carol')).email, 'carol@example.com');
   });
 
+  const wrongPassword = (e) => e instanceof UserError && e.message === "That isn't your current password";
+
+  test('changePassword: needs the current one, a strong new one, and kills reset links', async () => {
+    await pgUsers.createUser({ userName: 'Alice', email: 'alice@example.com', password: PW });
+    const { token } = await pgUsers.requestPasswordReset('alice@example.com');
+    await assert.rejects(pgUsers.changePassword('Alice', 'Wrongpass1!', 'Newpassword1!'), wrongPassword);
+    await assert.rejects(pgUsers.changePassword('Alice', undefined, 'Newpassword1!'), UserError);
+    await assert.rejects(pgUsers.changePassword('Alice', PW, 'short'), UserError);
+    await assert.rejects(pgUsers.changePassword('nobody', PW, 'Newpassword1!'), /no longer exists/);
+    assert.equal((await pgUsers.verifyUser('alice', PW)).userName, 'Alice');
+    const u = await pgUsers.changePassword('alice', PW, 'Newpassword1!');
+    assert.equal('passwordHash' in u, false);
+    assert.equal((await pgUsers.verifyUser('alice', 'Newpassword1!')).userName, 'Alice');
+    await assert.rejects(pgUsers.verifyUser('alice', PW), UserError);
+    await assert.rejects(pgUsers.resetPassword(token, 'Another1pass!'), /Invalid or expired/);
+  });
+
+  test('changeEmail: needs the password, stores lower case, refuses a taken one, kills reset links', async () => {
+    await pgUsers.createUser({ userName: 'Alice', email: 'alice@example.com', password: PW });
+    await pgUsers.createUser({ userName: 'bob', email: 'bob@example.com', password: PW });
+    const { token } = await pgUsers.requestPasswordReset('alice@example.com');
+    await assert.rejects(pgUsers.changeEmail('Alice', 'Wrongpass1!', 'new@example.com'), wrongPassword);
+    await assert.rejects(pgUsers.changeEmail('Alice', PW, 'nope'), UserError);
+    await assert.rejects(pgUsers.changeEmail('Alice', PW, { a: 1 }), UserError);
+    await assert.rejects(pgUsers.changeEmail('Alice', PW, 'Alice@example.com'), /already your email/);
+    await assert.rejects(pgUsers.changeEmail('Alice', PW, 'BOB@example.com'), (e) => e instanceof UserError && e.message === 'Email already registered');
+    const { user, oldEmail } = await pgUsers.changeEmail('Alice', PW, ' New@Example.com ');
+    assert.equal(user.email, 'new@example.com');
+    assert.equal(oldEmail, 'alice@example.com');
+    assert.equal('passwordHash' in user, false);
+    assert.equal((await pgUsers.getUserByEmail('new@example.com')).userName, 'Alice');
+    await assert.rejects(pgUsers.resetPassword(token, 'Another1pass!'), /Invalid or expired/);
+  });
+
+  test('deleteAccount: finds stay with no name, and a new account with that name gets none of them', async () => {
+    await pgUsers.createUser({ userName: 'Alice', email: 'alice@example.com', password: PW });
+    await pgUsers.createUser({ userName: 'bob', email: 'bob@example.com', password: PW });
+    await pgUsers.requestPasswordReset('alice@example.com');
+    const at = { lat: 34.06, lng: -118.29 };
+    const hers = await pgPins.createPin({ coordinates: at, fruitType: 'fig', submittedBy: 'Alice' });
+    const his = await pgPins.createPin({ coordinates: at, fruitType: 'lemon', submittedBy: 'bob' });
+
+    await assert.rejects(pgUsers.deleteAccount('Alice', 'Wrongpass1!'), wrongPassword);
+    assert.ok(await pgUsers.getUser('alice'));
+    await pgUsers.deleteAccount('alice', PW);
+
+    assert.equal(await pgUsers.getUser('alice'), null);
+    assert.equal((await pgPins.getPinById(hers.pinId)).submittedBy, null);
+    assert.equal((await pgPins.getPinById(his.pinId)).submittedBy, 'bob');
+    const { rows } = await t.db.query("select (select count(*) from password_resets)::int as resets, (select count(*) from pin_events where by_user = 'Alice')::int as named");
+    assert.deepEqual(rows[0], { resets: 0, named: 0 });
+
+    await pgUsers.createUser({ userName: 'alice', email: 'other@example.com', password: PW });
+    assert.deepEqual((await pgPins.getAllPins({ submittedBy: 'alice' })).pins, []);
+  });
+
+  test("deleteAccount refuses an admin's account", async () => {
+    await pgUsers.createUser({ userName: 'boss', email: 'boss@example.com', password: PW });
+    await pgUsers.saveUser({ userName: 'boss', isAdmin: true });
+    await assert.rejects(pgUsers.deleteAccount('boss', PW), UserError);
+    assert.ok(await pgUsers.getUser('boss'));
+  });
+
   test('a database failure is UsersQueryError, never "no such user"', async () => {
     await t.db.query('alter table users rename to users_gone');
     try {
@@ -153,7 +217,7 @@ describe('users on postgres', { skip: skipReason }, () => {
 
 describe('users store contract', () => {
   test('the barrel serves every user function from pg/users.js', () => {
-    for (const name of ['getUser', 'getUserByEmail', 'saveUser', 'createUser', 'verifyUser', 'requestPasswordReset', 'resetPassword']) {
+    for (const name of ['getUser', 'getUserByEmail', 'saveUser', 'createUser', 'verifyUser', 'requestPasswordReset', 'resetPassword', 'changePassword', 'changeEmail', 'deleteAccount']) {
       assert.equal(typeof pgUsers[name], 'function', `pg/users.js is missing ${name}`);
       assert.equal(typeof db[name], 'function', `the barrel is missing ${name}`);
     }

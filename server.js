@@ -131,6 +131,7 @@ async function createAppWithRateLimiters() {
   const loginLimiter = limiter('login');
   const registerLimiter = limiter('register');
   const resetLimiter = limiter('reset');
+  const accountLimiter = limiter('account');
   const pinLimiter = limiter('pin');
   const confirmLimiter = limiter('confirm');
   const publicPinsLimiter = limiter('publicPins');
@@ -203,6 +204,9 @@ async function createAppWithRateLimiters() {
 
   // Protected API endpoints
   app.get('/api/auth/me', controllers.verifyToken, wrap(controllers.getCurrentUser));
+  app.post('/api/auth/change-password', accountLimiter, controllers.verifyToken, wrap(controllers.changePassword));
+  app.post('/api/auth/change-email', accountLimiter, controllers.verifyToken, wrap(controllers.changeEmail));
+  app.post('/api/auth/delete-account', accountLimiter, controllers.verifyToken, wrap(controllers.deleteAccount));
   app.post('/api/pins', controllers.verifyToken, pinLimiter, wrap(controllers.createPin));
   app.get('/api/pins', controllers.verifyToken, wrap(controllers.getAllPins));
   app.get('/api/pins/my', controllers.verifyToken, wrap(controllers.getMyPins));

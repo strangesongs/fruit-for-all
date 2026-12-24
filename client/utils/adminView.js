@@ -86,6 +86,9 @@ export function reportCountLabel(n) {
   return n > 1 ? `${n} reports on this find` : '1 report';
 }
 
+/** Who, for a find or a change whose account has since been deleted. */
+export const NO_ACCOUNT = 'a deleted account';
+
 /** A person's name as the page shows it: you, a visitor (anonymous "still good"), or their name. */
 export function whoLabel(by, me) {
   if (!by) return 'a visitor';
