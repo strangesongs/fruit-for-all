@@ -67,7 +67,8 @@ jobs:
       # The built app in headless Chromium at 240×427, 375×667, 393×852 and 1280×800
       # against the preview server's fake API: the right layout tree, no sideways
       # scroll, no console errors, a find's popup on screen and clear of the map
-      # controls, the add-a-find card on screen. Screenshots are kept either way.
+      # controls, the add-a-find card, Jelly panel, almanac, delete question and
+      # /admin on screen. Screenshots are kept either way.
       - name: install chromium for the width matrix
         run: npx playwright install --with-deps chromium
 

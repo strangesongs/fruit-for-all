@@ -753,7 +753,8 @@ class Map extends Component {
                     try { sessionStorage.setItem('ffa_last_location', JSON.stringify(loc)); } catch (e) {}
                     this._blockViewportFetchUntil = Date.now() + 4000;
                     this.setState({ userLocation: loc });
-                    this.fetchPins(false, this.getLocationBounds(loc.lat, loc.lng));
+                    // A shared link loads around its own find; this would cancel that.
+                    if (!this.linkHoldsView()) this.fetchPins(false, this.getLocationBounds(loc.lat, loc.lng));
                     this.setPersonAnchor({ ...loc, kind: 'precise', city: null });
                 }, () => {}, LOCATE_OPTIONS);
             }).catch(() => {});
@@ -970,6 +971,8 @@ class Map extends Component {
                     this._blockViewportFetchUntil = Date.now() + 4000;
                     if (this._personAnchor && this._personAnchor.kind === 'precise') {
                         // A precise location arrived first; don't fly back to the guess.
+                        // (A shared link loads around its find: this would cancel that.)
+                        if (this.linkHoldsView()) return;
                         this.fetchPins(false, this.getLocationBounds(data.lat, data.lng));
                         return;
                     }
