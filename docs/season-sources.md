@@ -7,7 +7,7 @@ Where the months in `client/utils/fruitSeasons.js` come from. The file was first
 - **Zone 10 first.** Most finds are in the LA basin (zone 10), so each plant's zone-10 months were checked against a source. Other zones were left alone in this pass unless noted.
 - Zone 10 covers both coastal Southern California and South Florida, and their seasons differ. California sources were used where they exist. For tropicals that are rare in California, the UF/IFAS Florida harvest seasons (S8) were used.
 - Where a source gave a season but no months (for example "fall"), the existing months were kept if they matched.
-- Progress: **39 of 157** entries checked in this pass (26 changed), plus 17 medicinal plants checked earlier. **101** entries are still unverified.
+- Progress: **48 of 157** entries checked in this pass (31 changed), plus 17 medicinal plants checked earlier. **92** entries are still unverified.
 
 ## Sources
 
@@ -39,12 +39,17 @@ Where the months in `client/utils/fruitSeasons.js` come from. The file was first
 | S24 | Tom Spellman (Dave Wilson Nursery), *Tom's Picks: winners for the low-chill Southwest* (Southern California coastal and inland valleys, plus the low deserts) — <https://www.davewilson.com/home-garden/fruit-variety-recommendations/toms-picks-winners-low-chill-southwest/>. The same list is mirrored as "Tom's Top 21" on UC ANR (<https://ucanr.edu/media/244366>) |
 | S25 | Robert Vieth (Master Gardener), Blueberries, UC Cooperative Extension Ventura County: "Blueberries in Southern California ripen from late May to August", with a ripening table by variety — <https://ucanr.edu/sites/ucceventura/Com_Ag/Subtropical/Minor_Subtropicals/Blueberries> |
 | S26 | Mark Gaskell (UC farm advisor, Santa Maria), *Raspberry and Blackberry Production and Marketing* — <https://ucanr.edu/sites/default/files/2011-02/75261.pdf> |
+| S27 | San Diego County Farm Bureau harvest calendar, as listed month by month in "What Grows in San Diego County?", Earl's Garden, UC San Diego (Jun 2011) — <https://earlsgardenucsd.blogspot.com/2011/06>. The same list is an appendix to UCCE San Diego's Agricultural Directory (2006) — <https://ucanr.edu/sites/default/files/2010-10/54278.pdf> |
+| S28 | The Farm Bureau's later harvest calendar, as quoted by others (the original page is gone): [June](https://www.ediblegardens52.com/ediblegardens52/in-season-june), [July](https://www.ediblegardens52.com/ediblegardens52/in-season-july), [August](https://www.ediblegardens52.com/ediblegardens52/in-season-august), [September](https://www.ediblegardens52.com/ediblegardens52/in-season-september) (Edible Gardens 52); [citrus and year-round crops](https://patch.com/california/ranchobernardo-4sranch/how-to-know-which-fruits-and-vegetables-are-in-season2b835e97f4) (Patch, Mar 2011). A San Diego gardener's [November–December guide](https://www.sandiegohomegarden.com/2018/11/06/late-fall-early-winter-harvest-guide/) (2018) fills in those two months; it doesn't name the Farm Bureau |
+| S29 | Green Thumb Nursery (Ventura, Canoga Park, Santa Clarita, Lake Forest, San Marcos), *12 Months of Fruit: A Southern California Harvest Calendar* — <https://www.greenthumb.com/?p=48868> |
+| S30 | Underwood Family Farms, Moorpark (Ventura County): pick-your-own crop calendar — <https://underwoodfamilyfarms.com/?p=14330> |
+| S31 | Ledbetter & Krueger (2017), *Evaluating apricots in Riverside, California*: Blenheim picked 12 June 2012 at UC Riverside — <https://medcraveonline.com/APAR/evaluating-apricots-in-riverside-california-identifying-productive-cultivars-for-a-low-chill-environment.html> |
 
 ## Still to do
 
-- Plum, apricot, pear, asian pear, grape, quince, sour cherry, crabapple and medlar (zone 10). Dave Wilson's harvest charts (Fresno/Hickman) are images and didn't extract, and UCCE Ventura's deciduous variety table gives seasons, not months ("summer", "fall"). S24 names only one plum (Burgundy, mid Jul–Sep), against the Santa Rosa and Satsuma common in LA, so plum is left unchecked; it has apriums but no apricots.
+- Asian pear, quince, sour cherry, crabapple and medlar (zone 10). Asian pear stays unchecked because the sources pull apart: S27 and the November guide in S28 list it only for Oct–Nov, and S29 for fall, against the Jul–Aug here. Nothing with Southern California months turned up for the other four. Dave Wilson's harvest chart is for Hickman, in the Central Valley.
+- Plum, apricot, pear, grape, strawberry, raspberry, kiwi, lime and tangerine zone 10: done (Dec 2026, S27–S31). These are mostly market and pick-your-own calendars, weaker than a variety table: they say when fruit is sold or picked in the region, not when one street tree is ready. Most months have two sources behind them. These rest on one: pear Aug–Sep (S28), raspberry Oct (S30), kiwi Oct (S29), apricot May (S29), tangerine Mar and all of lime (S28). Edges that would stretch a season further on one list alone were left out.
 - Peach, nectarine, cherry and apple zone 10: done (Nov 2026, S24). Blueberry, blackberry and boysenberry zone 10: done (S25, S26).
-- Strawberry and raspberry (zone 10): no Southern California source with months yet. S26 says well-managed primocane raspberries crop "Apr/May to Nov/Dec", but that's a commercial field, not a backyard or street cane; UCCE Ventura's table says only "spring".
 - Berries, nuts (other than macadamia and olive), mushrooms, wild greens, and the 13 leaf-harvest medicinal plants.
 - Zones 3–4 and 8–9 for everything (zones 5–7: done for the common fruit, see below); zones 12–13 (Hawaii, Puerto Rico) have nothing yet.
 
@@ -129,7 +134,7 @@ Zone 11 months: <!-- zone11:start -->avocado, banana, cherimoya, clementine, coc
 Everything else still borrows zone 10's months and is labelled "(zone 10 timing)":
 - unchecked entries (their zone-10 months have no source yet);
 - checked entries whose source is statewide or inland only: mulberry (S15), olive (S10);
-- crops that need winter chill and barely fruit on the immediate coast: pawpaw, pluot (S4); peach, nectarine, cherry, apple (S24, low-chill varieties for the inland valleys). Blueberry (S25) and the caneberries (S26) aren't copied either: their sources are Ventura and Santa Maria, not the 11a strip.
+- crops that need winter chill and barely fruit on the immediate coast: pawpaw, pluot (S4); peach, nectarine, cherry, apple (S24, low-chill varieties for the inland valleys). Blueberry (S25) and the caneberries (S26) aren't copied either: their sources are Ventura and Santa Maria, not the 11a strip. Nor are the Dec 2026 entries (S27–S31): their sources are regional calendars.
 
 Caveat: the Californian sources stand for California's 11a, and S8/S9 for Miami's. Where they would differ (for example figs or citrus in Miami), California wins, as it does for zone 10 (see "Scope and method").
 
@@ -142,20 +147,20 @@ The checked rows (verified, changed, bloom) are mirrored in `client/utils/season
 | loquat | verified · S1, S4 (Mar–Jun) |
 | fig | verified · S5 (breba early summer, main crop late summer–early fall), S4 (Kadota Aug–Nov) |
 | peach | **changed** → May–Aug · S24 (Eva's Pride late May–late Jun; Donut late Jun–Jul; Mid Pride Jul; Red Baron mid Jul–early Aug; August Pride late Jul–Aug) |
-| plum | unverified |
+| plum | **changed** → Jun–Sep · S27 (Jun, Aug, Sep), S28 (Jun–Sep), S29 (Jul–Sep). Was May–Jul |
 | cherry | verified · S24 (low-chill Minnie Royal early May into Jun; Royal Lee to mid Jun) |
-| apricot | unverified |
+| apricot | verified · S29 (from about May), S31 (Blenheim 12 Jun, Riverside), S27 (Jun). S27 and S29 also list Aug; left out as late for a street tree |
 | orange | **changed** → Jan–Oct · S7 (Washington navel Jan–Apr in home gardens; Valencia early summer through fall) |
 | lemon | verified · S7 (Improved Meyer year-round; Lisbon fall–winter) |
 | grapefruit | **changed** → Dec–Jun · S7 (Cocktail Dec; Oroblanco Jan, holds into early summer) |
-| lime | unverified |
-| tangerine | unverified |
+| lime | verified · S28 (year-round) |
+| tangerine | **changed** → Nov–Mar · S28 (Nov–Mar), S27 (Dec–Feb). Was Nov–Feb |
 | kumquat | **changed** → Oct–Mar · S8; S16 says winter into summer in LA |
 | apple | **changed** → Jun–Nov · S24 (Dorsett Golden Jun–Jul; Fuji late Aug–Oct; Pink Lady early Sep through fall). Was Jul–Sep |
-| pear | unverified |
+| pear | **changed** → Aug–Oct · S28 (Aug, Sep), S27 (Oct, Nov), S29 (fall). Was Jul–Sep |
 | blackberry | verified · S26 (Olallie and Boysen May–Jun; later Chester and Black Satin) |
-| raspberry | unverified |
-| strawberry | unverified |
+| raspberry | **changed** → Jun–Oct · S27 (Jun–Sep, Nov), S28 (Jun–Sep), S30 (Jul–Oct). Was May–Jul |
+| strawberry | verified · S30 (Mar–Aug), S27 (Jan–May), S29 (Apr–Jun). Jan–Feb and Jul–Aug left out: farm-field edges |
 | blueberry | **changed** → May–Aug · S25 (late May to Aug; varieties May to Jul). Was May–Jul |
 | mulberry | **changed** → Apr–Jul · S15 (spring–early summer; Cooke's Pakistan from early Jul) |
 | avocado | **changed** → all year · S6 (Hass Jan–Oct; Zutano Nov–Feb; Bacon Nov–Mar; Fuerte Nov–Jun) |
@@ -166,8 +171,8 @@ The checked rows (verified, changed, bloom) are mirrored in `client/utils/season
 | walnut | unverified |
 | almond | unverified |
 | pecan | unverified |
-| grape | unverified |
-| kiwi | unverified |
+| grape | **changed** → Jul–Oct · S28 (Jun–Sep, Nov), S27 (Sep, Oct), S29 (begin in summer, into fall). Was Jul–Sep |
+| kiwi | verified · S29 (harvest Oct–Nov), S27 and S28 (Nov, Dec) |
 | passion fruit | **changed** → May–Dec · S8 |
 | asian pear | unverified |
 | crabapple | unverified |
