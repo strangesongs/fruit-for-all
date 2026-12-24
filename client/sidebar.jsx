@@ -5,7 +5,7 @@ import { API_BASE } from './utils/config.js';
 import { getTinyScreenGuestAuthState } from './utils/sidebarState.js';
 import { familyLabel, markSvg } from './utils/fruitFamilies.js';
 import { formatMiles, MONTH_NAMES, lookForHints } from './utils/pinSummary.js';
-import { settledShelfEntry, shelfEnabled, shelfHeadText, shelfReachText } from './utils/seasonShelf.js';
+import { settledShelfEntry, shelfHeadText, shelfReachText } from './utils/seasonShelf.js';
 import { fetchWithRetry } from './utils/network.js';
 import AuthForm from './components/AuthForm.jsx';
 import AddFind from './components/AddFind.jsx';
@@ -74,18 +74,14 @@ export default class Sidebar extends React.Component {
             // Standard mobile authenticated bar open/closed
             isMobileBarOpen: false,
 
-            // Standard mobile guest bar: expanded "right now nearby" card. Open on a
-            // first visit, collapsed to one row after that (and whenever a pin opens).
-            guestBarOpen: readFirstVisit(),
-
-            // Guest bar live subtext
+            // The signed-in bar's live subtext
             pinCount: 0,
             // What the map says is in view (utils/pinSummary.js buildViewSummary)
             summary: null,
             // Standard-mobile bar tab: 'ripe' | 'almanac' | 'nearest'
             barTab: 'ripe',
 
-            // Season shelf (landing b2): the default for signed-out phones; ?landing=bar opts out.
+            // Season shelf (landing b2): what signed-out phones land on.
             // The map sends it (ffa:shelf): see utils/seasonShelf.js.
             shelf: null,
             shelfAnchor: { kind: 'none', city: null },
@@ -99,7 +95,6 @@ export default class Sidebar extends React.Component {
             // (GET /api/admin/summary). null until loaded; the link shows regardless.
             adminCounts: null,
         }
-        this._shelfOn = shelfEnabled();
         this._requestControllers = new Set();
         this._bottomBarObserver = null;
         this.handlePinSummaryEvent = this.handlePinSummaryEvent.bind(this);
@@ -347,7 +342,7 @@ export default class Sidebar extends React.Component {
     handleEditFindRequest = (e) => {
         const pin = e && e.detail && e.detail.pin;
         if (!pin || !this.state.authenticated) return;
-        this.setState({ addFind: { mode: 'edit', pin }, guestBarOpen: false, isMobileBarOpen: false, isCollapsed: this.state.isTinyScreen || this.state.isCollapsed });
+        this.setState({ addFind: { mode: 'edit', pin }, isMobileBarOpen: false, isCollapsed: this.state.isTinyScreen || this.state.isCollapsed });
     };
 
     // Add a find: signed out, it opens sign-in first (and resumes after); signed in,
@@ -360,7 +355,7 @@ export default class Sidebar extends React.Component {
         }
         if (this.state.addFind) return;
         if (this.props.onSidebarOpen) this.props.onSidebarOpen(); // closes any open popup
-        this.setState({ addFind: { mode: 'add' }, guestBarOpen: false, isMobileBarOpen: false, isCollapsed: this.state.isTinyScreen || this.state.isCollapsed });
+        this.setState({ addFind: { mode: 'add' }, isMobileBarOpen: false, isCollapsed: this.state.isTinyScreen || this.state.isCollapsed });
     };
 
     handleInputChange = (field, value) => {
@@ -385,7 +380,7 @@ export default class Sidebar extends React.Component {
 
     flyTo = (coords) => {
         if (!coords) return;
-        this.setState({ guestBarOpen: false, isMobileBarOpen: false });
+        this.setState({ isMobileBarOpen: false });
         window.dispatchEvent(new CustomEvent('ffa:fly-to', { detail: coords }));
     };
 
@@ -647,7 +642,7 @@ export default class Sidebar extends React.Component {
     };
 
     collapse = () => {
-        this.setState({ isCollapsed: true, guestBarOpen: false, isMobileBarOpen: false, shelfFolded: true });
+        this.setState({ isCollapsed: true, isMobileBarOpen: false, shelfFolded: true });
     };
 
     handleNearestGoodBet = () => {
@@ -690,10 +685,6 @@ export default class Sidebar extends React.Component {
 
     toggleMobileBar = () => {
         this.setState(prev => ({ isMobileBarOpen: !prev.isMobileBarOpen }));
-    };
-
-    toggleGuestBar = () => {
-        this.setState(prev => ({ guestBarOpen: !prev.guestBarOpen }));
     };
 
     // ── Standard-mobile bar: month header + "in season / almanac / nearest" tabs ──
@@ -1137,69 +1128,38 @@ export default class Sidebar extends React.Component {
         );
     }
 
-    renderGuestBar() {
-
-        const { guestAddAttempted, isLoginMode, authUserName, authPassword, authEmail,
-            authLoading, authError, isForgotMode, forgotEmail, forgotLoading, forgotError, forgotSuccess,
-            showAbout, guestBarOpen } = this.state;
-        const startSignIn = () => this.setState({ guestAddAttempted: true, isLoginMode: true, showAbout: false, authError: '' });
+    // Signed out on a phone, once the person leaves the shelf: sign in / register, or "what is this?".
+    renderGuestPanel() {
+        const { showAbout } = this.state;
 
         return (
             <>
-            <div
-                ref={this.setBottomBarRef}
-                className={`guest-bar${guestAddAttempted || guestBarOpen ? ' guest-bar--expanded' : ''}`}
-            >
+            <div ref={this.setBottomBarRef} className="guest-bar guest-bar--expanded">
+                <div className="guest-bar-expanded-content">
+                    <div className="guest-bar-expanded-header">
+                        {this.renderLogo(28, 'guest-bar-icon')}
+                        <div>
+                            <p className="guest-bar-title">fruit for all</p>
+                            <p className="guest-bar-expanded-kicker">open source orchard</p>
+                        </div>
+                    </div>
 
-                {!guestAddAttempted ? (
-                    <>
-                    {this.renderBarHandle(guestBarOpen, this.toggleGuestBar, 'nearby finds')}
-                    {this.renderBarHeader(this.startAddFind)}
-                    {guestBarOpen && (
-                        <div className="guest-bar-landing">
-                            {this.renderBarPanel()}
-                            <div className="guest-bar-actions-row guest-bar-actions-row--filter">
-                                {this.renderFruitFilter('fruit-filter-guest')}
-                            </div>
-                            <p className="guest-bar-about-link guest-bar-links-row">
-                                <button type="button" onClick={startSignIn} className="secondary-link">sign in</button>
-                                <span aria-hidden="true"> · </span>
-                                <button
-                                    type="button"
-                                    onClick={() => this.setState({ guestAddAttempted: true, showAbout: true })}
-                                    className="secondary-link"
-                                >what is fruit for all?</button>
+                    {showAbout ? (
+                        <div className="about-copy about-copy--mobile">
+                            <p className="about-copy-title">what is fruit for all?</p>
+                            <p className="about-copy-body">free food is growing all around you — figs on sidewalks, citrus heavy with fruit, blackberries along the trail.</p>
+                            <p className="about-copy-body">fruit for all maps it all so anyone can find it. spot something? add a pin.</p>
+                            <p className="about-copy-body">only add finds genuinely accessible to anyone — nothing behind fences or on private property.</p>
+                            <p className="about-copy-meta">open source — <a href="https://github.com/strangesongs/fruit-for-all" className="about-link-ext" target="_blank" rel="noreferrer">view on github</a></p>
+                            <p className="about-copy-meta">say hello — <a href="mailto:admin@fruitforall.app" className="about-link-ext">admin@fruitforall.app</a></p>
+                            <p className="toggle-auth">
+                                <button type="button" onClick={() => this.setState({ showAbout: false, guestAddAttempted: false })} className="toggle-link">← back</button>
                             </p>
                         </div>
+                    ) : (
+                        <AuthForm variant="bar" {...this.authFormProps()} />
                     )}
-                    </>
-                ) : (
-                    <div className="guest-bar-expanded-content">
-                        <div className="guest-bar-expanded-header">
-                            {this.renderLogo(28, 'guest-bar-icon')}
-                            <div>
-                                <p className="guest-bar-title">fruit for all</p>
-                                <p className="guest-bar-expanded-kicker">open source orchard</p>
-                            </div>
-                        </div>
-
-                        {showAbout ? (
-                            <div className="about-copy about-copy--mobile">
-                                <p className="about-copy-title">what is fruit for all?</p>
-                                <p className="about-copy-body">free food is growing all around you — figs on sidewalks, citrus heavy with fruit, blackberries along the trail.</p>
-                                <p className="about-copy-body">fruit for all maps it all so anyone can find it. spot something? add a pin.</p>
-                                <p className="about-copy-body">only add finds genuinely accessible to anyone — nothing behind fences or on private property.</p>
-                                <p className="about-copy-meta">open source — <a href="https://github.com/strangesongs/fruit-for-all" className="about-link-ext" target="_blank" rel="noreferrer">view on github</a></p>
-                                <p className="about-copy-meta">say hello — <a href="mailto:admin@fruitforall.app" className="about-link-ext">admin@fruitforall.app</a></p>
-                                <p className="toggle-auth">
-                                    <button type="button" onClick={() => this.setState({ showAbout: false, guestAddAttempted: false })} className="toggle-link">← back</button>
-                                </p>
-                            </div>
-                        ) : (
-                            <AuthForm variant="bar" {...this.authFormProps()} />
-                        )}
-                    </div>
-                )}
+                </div>
             </div>
             {this.renderAddFruitPopup()}
             </>
@@ -1405,18 +1365,15 @@ export default class Sidebar extends React.Component {
         const { authenticated, guestAddAttempted, isLoginMode, authUserName, authPassword, authEmail, authLoading, authError, isTinyScreen, isStandardMobile } = this.state;
         const currentUser = getUser();
 
-        // Season shelf: the signed-out landing on phones and the Jelly (?landing=bar opts out).
-        const shelf = this._shelfOn && !authenticated;
-
         // Tiny screen (Jelly Star ≤360px): always use the mobile panel layout
-        // (with the shelf on, the strip stands in for the FAB while the panel is closed)
+        // (signed out, the shelf strip stands in for the FAB while the panel is closed)
         if (isTinyScreen) {
-            return shelf && this.state.isCollapsed ? this.renderShelfStrip() : this.renderMobileLayout();
+            return !authenticated && this.state.isCollapsed ? this.renderShelfStrip() : this.renderMobileLayout();
         }
 
-        // Standard mobile (361–768px) guest: living bar at bottom
+        // Standard mobile (361–768px) guest: the season shelf, or the sign-in / about panel
         if (!authenticated && isStandardMobile) {
-            return shelf && !guestAddAttempted ? this.renderShelfBar() : this.renderGuestBar();
+            return guestAddAttempted ? this.renderGuestPanel() : this.renderShelfBar();
         }
 
         // Standard mobile (361–768px) authenticated: action bar at bottom

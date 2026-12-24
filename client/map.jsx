@@ -9,7 +9,7 @@ import { isOlderThanMonths } from './utils/timeAgo.js';
 import { TINY_MAX, MOBILE_MAX, getBottomChromePx } from './utils/breakpoints.js';
 import { familyOf, markSvg } from './utils/fruitFamilies.js';
 import { ripenessOf, buildViewSummary, lookForHints, MONTH_NAMES, distanceMiles } from './utils/pinSummary.js';
-import { areaFromYou, buildShelf, shelfEnabled, SEARCH_AREA_MI } from './utils/seasonShelf.js';
+import { areaFromYou, buildShelf, SEARCH_AREA_MI } from './utils/seasonShelf.js';
 import { detectZoneFallback } from './utils/zoneFallback.js';
 import { popupPanDelta } from './utils/popupFit.js';
 import { LOCATE_OPTIONS, isAppleMobile, locateErrorMessage, parseLastLocation } from './utils/geolocation.js';
@@ -436,7 +436,7 @@ class Map extends Component {
             pinFlySeq: 0,        // Increments on each pin click to reliably trigger pan
             spotlightPin: null,  // Coords of pin whose popup should open after pan
             spotlightSeq: 0,     // Increments to trigger OpenPopupOnPin
-            // Season shelf (signed-out phones and Jelly; ?landing=bar turns it off): where it's measured from.
+            // Season shelf (signed-out phones and Jelly): where it's measured from.
             // { lat, lng, kind: 'approx' | 'precise' | 'area', city }
             shelfAnchor: null,
             showSearchArea: false,
@@ -445,7 +445,6 @@ class Map extends Component {
             placing: null,       // { origin, limitM, family, from, pinId }: the pin is fixed mid-map
             newSpot: null,       // { lat, lng, family, pinId }: the spot chosen, shown while the form is open
         };
-        this._shelfOn = shelfEnabled();
         this._personAnchor = null; // the person's own anchor, for "back to near me"
         this.mapRef = null; // Reference to map instance
         this._leafletMap = null; // Live Leaflet map instance (set by MapRefCapture)
@@ -528,7 +527,7 @@ class Map extends Component {
     };
 
     // The address bar follows the open find, so it can be copied or reloaded.
-    // Closing it goes back to "/" (keeping ?landing=… and the like).
+    // Closing it goes back to "/" (keeping any query string).
     syncFindUrl = (pin) => {
         if (typeof window === 'undefined' || !window.history || !window.history.replaceState) return;
         const path = pin ? findPath(pin.pinId) : '/';
@@ -558,12 +557,10 @@ class Map extends Component {
         window.addEventListener('ffa:place-end', this.handlePlaceEnd);
         window.addEventListener('ffa:find-saved', this.handleFindSaved);
         window.addEventListener('ffa:popup-resize', this.keepPopupOnScreen);
-        if (this._shelfOn) {
-            window.addEventListener('ffa:shelf-select', this.handleShelfSelect);
-            window.addEventListener('ffa:shelf-search-area', this.searchThisArea);
-            window.addEventListener('ffa:shelf-near-me', this.backToNearMe);
-            this.locateIfAlreadyAllowed();
-        }
+        window.addEventListener('ffa:shelf-select', this.handleShelfSelect);
+        window.addEventListener('ffa:shelf-search-area', this.searchThisArea);
+        window.addEventListener('ffa:shelf-near-me', this.backToNearMe);
+        this.locateIfAlreadyAllowed();
     }
 
     componentDidUpdate(prevProps, prevState) {
@@ -792,7 +789,7 @@ class Map extends Component {
     };
 
     publishShelf = (center) => {
-        if (!this._shelfOn || typeof window === 'undefined') return;
+        if (typeof window === 'undefined') return;
         const anchor = this.state.shelfAnchor;
         const shelf = buildShelf(this.state.pins, anchor, new Date().getMonth() + 1);
         // The stamp appears once the map is beyond the shelf's reach from its anchor.
@@ -981,7 +978,7 @@ class Map extends Component {
                         return;
                     }
                     this.setState({ userLocation });
-                    if (this._shelfOn) this.setPersonAnchor({ ...userLocation, kind: 'approx', city: data.city || null });
+                    this.setPersonAnchor({ ...userLocation, kind: 'approx', city: data.city || null });
                     // A shared link: the map stays on its find and loads around it instead.
                     if (this.linkHoldsView()) return;
                     this.fetchPins(false, this.getLocationBounds(data.lat, data.lng));
@@ -1341,7 +1338,7 @@ class Map extends Component {
             && p.coordinates.lat >= vb.minLat && p.coordinates.lat <= vb.maxLat
             && p.coordinates.lng >= vb.minLng && p.coordinates.lng <= vb.maxLng).length : filteredPins.length;
         // The shelf only exists on phones and the Jelly; desktop keeps its empty-area card.
-        const shelfMode = this._shelfOn && !currentUsername
+        const shelfMode = !currentUsername
             && (typeof window === 'undefined' || window.innerWidth <= MOBILE_MAX);
         const showEmpty = !adding && !shelfMode && !loading && !error && !showMyPinsOnly && vb && inViewCount === 0 && fruitFilter === 'all';
         let emptyHints = [];
@@ -1370,7 +1367,7 @@ class Map extends Component {
                             }}
                             onPreciseLocation={(loc, precise) => {
                                 this.setState({ userLocation: loc });
-                                if (this._shelfOn && precise) this.setPersonAnchor({ ...loc, kind: 'precise', city: null });
+                                if (precise) this.setPersonAnchor({ ...loc, kind: 'precise', city: null });
                             }}
                             fallbackLocation={this.state.userLocation}
                         />
