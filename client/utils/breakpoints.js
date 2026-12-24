@@ -1,7 +1,7 @@
 // Single source of truth for the three layouts. Keep in sync with the
 // @media blocks in stylesheets/sidebar.css and stylesheets/map.css.
 //   tiny     ≤ 360px  — Jelly Star: FAB + floating panel (renderMobileLayout)
-//   standard 361–768  — phones: bottom bar (renderGuestBar / renderAuthenticatedBar)
+//   standard 361–768  — phones: bottom bar (renderShelfBar / renderGuestPanel / renderAuthenticatedBar)
 //   desktop  > 768px  — floating sidebar card
 export const TINY_MAX = 360;
 export const MOBILE_MAX = 768;

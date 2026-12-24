@@ -6,8 +6,6 @@ import {
   shelfHeadText,
   areaFromYou,
   settledShelfEntry,
-  readShelfFlag,
-  SHELF_FLAG_KEY,
 } from '../../client/utils/seasonShelf.js';
 
 // One degree of latitude ≈ 69.09 miles, so 0.01° ≈ 0.69 mi.
@@ -119,34 +117,5 @@ describe('settledShelfEntry (which entry a swipe stopped on)', () => {
     assert.equal(settledShelfEntry(strip(16, 200, 366, 532)), -1);
     assert.equal(settledShelfEntry(strip(-500, -300, -100, 66)), -1);
     assert.equal(settledShelfEntry([]), -1);
-  });
-});
-
-describe('readShelfFlag', () => {
-  const mem = () => {
-    const m = new Map();
-    return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
-  };
-  test('on by default; ?landing=bar turns it off and remembers; ?landing=shelf undoes that', () => {
-    const s = mem();
-    assert.equal(readShelfFlag('', s), true);
-    assert.equal(readShelfFlag('?landing=bar', s), false);
-    assert.equal(s.getItem(SHELF_FLAG_KEY), 'bar');
-    assert.equal(readShelfFlag('', s), false);
-    assert.equal(readShelfFlag('?landing=shelf', s), true);
-    assert.equal(s.getItem(SHELF_FLAG_KEY), null);
-    assert.equal(readShelfFlag('', s), true);
-  });
-  test('a "shelf" stored from the opt-in days still reads as on', () => {
-    const s = mem();
-    s.setItem(SHELF_FLAG_KEY, 'shelf');
-    assert.equal(readShelfFlag('', s), true);
-  });
-  test('works without storage', () => {
-    assert.equal(readShelfFlag('?landing=bar', null), false);
-    assert.equal(readShelfFlag('', null), true);
-    const throwing = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() {} };
-    assert.equal(readShelfFlag('?landing=bar', throwing), false);
-    assert.equal(readShelfFlag('', throwing), true);
   });
 });

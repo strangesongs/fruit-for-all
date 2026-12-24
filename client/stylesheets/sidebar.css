@@ -1048,13 +1048,6 @@ button.auth-submit-btn.guest-bar-btn {
     margin-top: 0;
 }
 
-/* About link below collapsed bar row */
-.guest-bar-about-link {
-    text-align: center;
-    padding: 3px 16px 14px;
-    margin: 0;
-}
-
 .guest-bar-links-row {
     display: flex;
     justify-content: center;
@@ -1207,11 +1200,7 @@ button.auth-bar-action-btn.btn-active {
     transform: translate(3px, 3px);
 }
 
-/* ── Guest bar landing card ──────────────────────────────────────────────── */
-
-.guest-bar-landing {
-    padding: 0 16px 6px;
-}
+/* ── "take me there" (nearest tab) ───────────────────────────────────────── */
 
 button.guest-bar-bet-btn {
     background: var(--fig); /* same ink as the popup's "directions" */
@@ -1663,10 +1652,6 @@ button.secondary-link.bar-note__link {
     color: var(--ink-soft);
 }
 
-.guest-bar-actions-row--filter .fruit-filter-select {
-    flex: 1 1 100%;
-}
-
 .bar-signed-in {
     font-family: var(--font-sans);
     font-size: 13px;
@@ -1795,7 +1780,7 @@ a.reset-link-btn:hover {
     color: var(--red);
 }
 
-/* ── Season shelf (landing b2, behind ?landing=shelf) ───────────────────────
+/* ── Season shelf (signed-out landing) ───────────────────────
    One strip of paper: a running head (name, where the shelf is measured from,
    add a find) over a thick-over-thin rule, then up to five kinds in season,
    nearest first, divided by thin ink rules like catalog columns. Only the

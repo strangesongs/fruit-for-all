@@ -4,7 +4,7 @@ import React from 'react';
 // (see CLAUDE.md → "The three responsive layouts"). Sidebar keeps all the
 // state and handlers; this component only renders. Each variant keeps the DOM
 // its layout's CSS was written against:
-//   bar     — standard-mobile guest bar (361–768px), forms carry .guest-bar-form
+//   bar     — standard-mobile guest panel (361–768px), forms carry .guest-bar-form
 //   panel   — Jelly floating panel (≤360px), with a heading, links after the form
 //   desktop — the floating .sidebar card (>768px), links inside the form
 //
