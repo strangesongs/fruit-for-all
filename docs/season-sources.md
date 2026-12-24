@@ -7,7 +7,7 @@ Where the months in `client/utils/fruitSeasons.js` come from. The file was first
 - **Zone 10 first.** Most finds are in the LA basin (zone 10), so each plant's zone-10 months were checked against a source. Other zones were left alone in this pass unless noted.
 - Zone 10 covers both coastal Southern California and South Florida, and their seasons differ. California sources were used where they exist. For tropicals that are rare in California, the UF/IFAS Florida harvest seasons (S8) were used.
 - Where a source gave a season but no months (for example "fall"), the existing months were kept if they matched.
-- Progress: **48 of 157** entries checked in this pass (31 changed), plus 17 medicinal plants checked earlier. **92** entries are still unverified.
+- Progress: **54 of 159** entries checked in this pass (34 changed), plus 17 medicinal plants checked earlier. **88** entries are still unverified.
 
 ## Sources
 
@@ -44,13 +44,24 @@ Where the months in `client/utils/fruitSeasons.js` come from. The file was first
 | S29 | Green Thumb Nursery (Ventura, Canoga Park, Santa Clarita, Lake Forest, San Marcos), *12 Months of Fruit: A Southern California Harvest Calendar* — <https://www.greenthumb.com/?p=48868> |
 | S30 | Underwood Family Farms, Moorpark (Ventura County): pick-your-own crop calendar — <https://underwoodfamilyfarms.com/?p=14330> |
 | S31 | Ledbetter & Krueger (2017), *Evaluating apricots in Riverside, California*: Blenheim picked 12 June 2012 at UC Riverside — <https://medcraveonline.com/APAR/evaluating-apricots-in-riverside-california-identifying-productive-cultivars-for-a-low-chill-environment.html> |
+| S32 | UCCE Ventura County, *Deciduous Fruit and Nut Varieties* (seasons only) — <https://ceventura.ucanr.edu/Com_Ag/Subtropical/Fruit_and_Nut_Varieties/Deciduous> |
+| S33 | Edible Ventura County, *Foraging Finds in Ventura County* (seasons only) — <https://edibleventuracounty.ediblecommunities.com/things-do/foraging-finds-ventura-county> |
+| S34 | San Diego Reader, outdoors column: elderberry in fruit "this month", [Jul 2009](https://www.sandiegoreader.com/weblogs/outdoor-san-diego/2009/jul/24/elderberry-season/) and [Jul 2016](https://sandiegoreader.com/news/2016/jul/12/outdoors-thunderheads-elderberry/?page=all) |
+| S35 | Hidden San Diego, *Wild and Edible* — <https://hiddensandiego.com/wild-edible> |
+| S36 | San Diego Horticultural Society, *When it's Hot, Go Nuts!* (Aug 2018) — <https://www.sdhortnews.org/post/2018/08/01/when-its-hot-go-nuts> |
+| S37 | School of Self-Reliance (Christopher Nyerges), *Acorns*, on the San Gabriel Valley — <https://www.schoolofself-reliance.com/acorns/> |
+| S38 | University of San Diego, Kumeyaay Garden: coast live oak — <https://www.sandiego.edu/kumeyaay-garden/plant.php?ID=8> |
+| S39 | Project SOUND native plant sheets (Connie Vadheim), Southern California walnut — <https://www.slideshare.net/slideshow/plant-info-sheets-mar2013/16838891> |
+| S40 | KCRW, *CA's black walnut trees: Northeast LA residents fight for their future* (14 Sep 2023) — <https://kcrw.com/news/shows/greater-la/surfing-northeast-la/black-walnut-trees> |
 
 ## Still to do
 
 - Asian pear, quince, sour cherry, crabapple and medlar (zone 10). Asian pear stays unchecked because the sources pull apart: S27 and the November guide in S28 list it only for Oct–Nov, and S29 for fall, against the Jul–Aug here. Nothing with Southern California months turned up for the other four. Dave Wilson's harvest chart is for Hickman, in the Central Valley.
 - Plum, apricot, pear, grape, strawberry, raspberry, kiwi, lime and tangerine zone 10: done (Dec 2026, S27–S31). These are mostly market and pick-your-own calendars, weaker than a variety table: they say when fruit is sold or picked in the region, not when one street tree is ready. Most months have two sources behind them. These rest on one: pear Aug–Sep (S28), raspberry Oct (S30), kiwi Oct (S29), apricot May (S29), tangerine Mar and all of lime (S28). Edges that would stretch a season further on one list alone were left out.
 - Peach, nectarine, cherry and apple zone 10: done (Nov 2026, S24). Blueberry, blackberry and boysenberry zone 10: done (S25, S26).
-- Berries, nuts (other than macadamia and olive), mushrooms, wild greens, and the 13 leaf-harvest medicinal plants.
+- Walnut, pecan, rose hip, elderberry, acorn and black walnut zone 10: done (Dec 2026, S32–S40). Walnut, pecan and rose hip rest on one source each that gives a season, not months, so they are the weakest checks here. (S32's seasons are coarse: it puts every raspberry in spring, against S27, S28 and S30.)
+- Tried, nothing usable for zone 10: almond (S32 says only "fall", against the Aug–Sep here), pine nut (one October trip near Ridgecrest, outside zone 10), manzanita (S33, "late summer"; no months entered), chestnut, currant and gooseberry (only a national pick-your-own listing). Not found: hazelnut, pistachio, cranberry, dewberry, huckleberry, loganberry, serviceberry.
+- The other berries and nuts, mushrooms, wild greens, and the 13 leaf-harvest medicinal plants.
 - Zones 3–4 and 8–9 for everything (zones 5–7: done for the common fruit, see below); zones 12–13 (Hawaii, Puerto Rico) have nothing yet.
 
 ## Zone 5 (Nov 2026)
@@ -168,9 +179,9 @@ The checked rows (verified, changed, bloom) are mirrored in `client/utils/season
 | mango | **changed** → May–Oct · S8 (Florida; California crops run later) |
 | pomegranate | verified · S13 (fall, best in Nov), S16 |
 | persimmon | verified · S12 (late Oct–Nov), S16 (Fuyu autumn–winter) |
-| walnut | unverified |
+| walnut | verified · S32 (English walnut, "fall", no months) |
 | almond | unverified |
-| pecan | unverified |
+| pecan | verified · S36 (Mohawk drops mid-fall, San Diego; one variety, no months) |
 | grape | **changed** → Jul–Oct · S28 (Jun–Sep, Nov), S27 (Sep, Oct), S29 (begin in summer, into fall). Was Jul–Sep |
 | kiwi | verified · S29 (harvest Oct–Nov), S27 and S28 (Nov, Dec) |
 | passion fruit | **changed** → May–Dec · S8 |
@@ -210,13 +221,15 @@ The checked rows (verified, changed, bloom) are mirrored in `client/utils/season
 | chestnut | unverified |
 | hazelnut | unverified |
 | macadamia | **changed** → Nov–May · S11 (nuts drop late fall through spring) |
+| acorn | **changed** → Oct–Nov (new) · S37 (some from Sep, mostly Oct–Nov), S38 (late fall) |
+| black walnut | **changed** → Aug–Sep (new) · S39 (ripe in Aug), S40 (peak season mid Sep). The native Southern California black walnut |
 | pine nut | unverified |
 | pistachio | unverified |
 | boysenberry | **changed** → May–Jun · S26. Was May–Jul |
 | cranberry | unverified |
 | currant | unverified |
 | dewberry | unverified |
-| elderberry | unverified |
+| elderberry | **changed** → Jul–Sep · S34 (in fruit in Jul), S35 (ready in Jul), S33 (peak mid to late summer). Was Aug–Sep |
 | gooseberry | unverified |
 | huckleberry | unverified |
 | loganberry | unverified |
@@ -259,7 +272,7 @@ The checked rows (verified, changed, bloom) are mirrored in `client/utils/season
 | aronia | unverified |
 | autumn olive | unverified |
 | hawthorn | unverified |
-| rose hip | unverified |
+| rose hip | verified · S33 (mid to late summer and fall, no months) |
 | wintergreen | unverified |
 | burdock | unverified |
 | cattail | unverified |
