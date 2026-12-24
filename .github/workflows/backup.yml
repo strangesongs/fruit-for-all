@@ -1,0 +1,79 @@
+# A nightly encrypted copy of the live database, in a private R2 bucket.
+# Setup, restoring and what to do when it fails: docs/BACKUPS.md
+#
+# This repository is public, so this log is too: see the note in scripts/backup-db.sh.
+name: nightly backup
+
+on:
+  schedule:
+    - cron: '23 10 * * *' # 2:23 am in Los Angeles (3:23 in summer)
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: nightly-backup
+
+jobs:
+  backup:
+    name: back up the database
+    # Forks have neither the secrets nor the database.
+    if: github.repository == 'strangesongs/fruit-for-all' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: install age
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age >/dev/null
+
+      - name: back up
+        run: scripts/backup-db.sh
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_PUBLIC_KEY: ${{ secrets.BACKUP_PUBLIC_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+
+  # A backup that quietly stops is worse than none: open an issue, assigned to
+  # the owner so GitHub emails them. One open issue at a time.
+  report:
+    name: say so if it failed
+    needs: backup
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: open or add to the issue
+        run: |
+          title='the nightly backup failed'
+          open=$(gh issue list --state open --search "in:title \"$title\" author:app/github-actions" --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "It failed again: $RUN"
+          else
+            gh issue create --title "$title" --assignee "$GITHUB_REPOSITORY_OWNER" \
+              --body "The reason is on the run's page: $RUN. What to do: docs/BACKUPS.md. Close this once a run passes."
+          fi
+
+  # GitHub turns off schedules in a public repository after 60 days without
+  # activity. Switching the workflow on again restarts that clock.
+  keep-alive:
+    name: keep the schedule on
+    if: github.repository == 'strangesongs/fruit-for-all' && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/backup.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
