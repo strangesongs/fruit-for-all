@@ -584,6 +584,19 @@ export const FRUIT_SEASONS = {
     }
   },
 
+  // Oaks and the native Southern California black walnut: zone 10 sources only.
+  acorn: {
+    zones: {
+      10: [10, 11],
+    }
+  },
+
+  'black walnut': {
+    zones: {
+      10: [8, 9],
+    }
+  },
+
   'pine nut': {
     zones: {
       10: [9, 10],
@@ -642,7 +655,7 @@ export const FRUIT_SEASONS = {
 
   elderberry: {
     zones: {
-      10: [8, 9],
+      10: [7, 8, 9],
       9: [8, 9],
       8: [8, 9],
       7: [8],  // Philadelphia 7b (docs/season-sources.md, zone 7)
