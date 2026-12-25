@@ -137,7 +137,7 @@ export default function PinPopup({
       setConfirmations(pin.confirmations || []);
       setConfirmed(false);
       localStorage.removeItem(storageKey(pin.pinId));
-      setConfirmError('something went wrong');
+      setConfirmError('couldn’t reach fruit for all. check your connection.');
     }
   }, [confirmed, confirmations, pin]);
 
