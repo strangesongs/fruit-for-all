@@ -21,6 +21,9 @@
 //   - on an iPhone, a find's directions go to Apple Maps, with Google Maps beside them,
 //   - the Jelly's panel (signed out and in): on screen, or scrollable to its last row,
 //   - phones, the almanac (shelf and signed-in tab): on screen, columns not cut off,
+//   - the fruit filter, signed out and in: the card is on screen, choosing a kind leaves
+//     only its finds and says so, and "every kind" can be had back; signed in, with more
+//     kinds in view than SEARCH_ABOVE, its search finds a kind by another name,
 //   - your own find, "delete": the question's buttons are on the card and tappable,
 //   - finds that can't load (no connection, then our server down; signed out and in): the
 //     note is on screen, clear of locate-me and the bar, nothing claims the area is
@@ -237,6 +240,54 @@ async function checkAlmanac(page, size, where, step) {
   await shot(page, size, step);
 }
 
+// Opens the fruit filter the way this layout does, picks loquat, then undoes it.
+async function checkFilter(page, size, where, { signedIn }) {
+  const open = '[data-filter-open]';
+  if (size.name === 'jelly') {
+    if (!(await tap(page, where, signedIn ? '.mobile-fab' : '.shelf-strip .shelf-head__name'))) return;
+  } else if (signedIn && size.width <= 768 && !(await page.$(open))) {
+    await tap(page, where, '.auth-bar .bar-handle');
+  }
+  if (!(await tap(page, where, open))) return;
+  const m = await measure(page, ['.kind-filter .add-find-card']);
+  inside(where, 'filter card', m.boxes['.kind-filter .add-find-card'], m);
+  noOverflow(where, m);
+  const step = signedIn ? 'filter-signed-in' : 'filter';
+  await shot(page, size, step);
+
+  const pick = '.kind-filter-option:has(.add-find-option__name:text-is("loquat"))';
+  if (signedIn) {
+    const typed = await page.fill('.kind-filter .add-find-search__input', 'pineapple guava', { timeout: 5000 }).then(() => true, () => false);
+    check(where, typed, 'no search box with many kinds in view');
+    await page.waitForTimeout(200);
+    const names = await page.$$eval('.kind-filter .add-find-option__name', (els) => els.map((e) => e.textContent));
+    check(where, names.join() === 'feijoa', `"pineapple guava" should find feijoa, got ${names.join() || 'nothing'}`);
+    if (typed) await page.fill('.kind-filter .add-find-search__input', 'loquat');
+  }
+  if (!(await tap(page, where, pick))) return;
+  check(where, !(await page.$('.kind-filter')), 'the filter stays open after choosing');
+  const said = signedIn
+    ? { jelly: '.filter-chip', desktop: '.filter-open' }[size.name] || '.auth-bar .bar-sub'
+    : size.name === 'desktop' ? '.filter-open' : '.shelf-only';
+  const text = await page.textContent(said, { timeout: 5000 }).catch(() => '');
+  check(where, /only loquat/.test(text), `expected "only loquat" in ${said}, got "${text}"`);
+  const f = await measure(page, [said]);
+  inside(where, 'the "only loquat" line', f.boxes[said], f);
+  noOverflow(where, f);
+  if (!signedIn && size.width <= 768) {
+    const name = size.name === 'jelly' ? '.shelf-strip__name' : '.shelf-entry__name';
+    const shelf = await page.$$eval(name, (els) => els.map((e) => e.textContent));
+    check(where, shelf.length > 0 && shelf.every((t) => /loquat/.test(t)), `the shelf should show only loquat, got ${shelf.join() || 'nothing'}`);
+  }
+  await shot(page, size, `${step}-on`);
+
+  if (signedIn && size.width <= 768 && size.name !== 'jelly') await tap(page, where, '.auth-bar .bar-handle');
+  await tap(page, where, !signedIn && size.width <= 768 ? '.shelf-only .shelf-head__link' : '.filter-open__clear');
+  const left = await page.evaluate(() => /only loquat/.test(document.body.innerText));
+  check(where, !left, '"show every kind" left the filter on');
+  if (signedIn && size.width <= 768 && size.name !== 'jelly') await tap(page, where, '.auth-bar .bar-handle');
+}
+
 // Finds that can't load: say so, never "nothing here", and recover on "try again".
 async function checkTrouble(browser, size, user) {
   const { context, page, errors } = await newPage(browser, size);
@@ -292,6 +343,14 @@ async function runSize(browser, size) {
     noOverflow(where, m);
     await shot(page, size, 'landing');
 
+    if (size.name !== 'jelly' && size.width <= 768) {
+      const foot = await page.evaluate(() => {
+        const f = document.querySelector('.shelf-foot');
+        return f && { wide: f.scrollWidth - f.clientWidth, h: f.getBoundingClientRect().height };
+      });
+      check(where, !!foot && foot.wide <= 1 && foot.h < 44, `the shelf's links don't fit on one line (${JSON.stringify(foot)})`);
+    }
+
     if (size.name === 'jelly') {
       const w = `${tag} panel, signed out`;
       if (await tap(page, w, '.shelf-strip .shelf-head__name')) await checkPanel(page, size, w, 'panel');
@@ -299,6 +358,10 @@ async function runSize(browser, size) {
       const w = `${tag} almanac on the shelf`;
       if (await tap(page, w, '.shelf-foot .shelf-head__link >> text=the almanac')) await checkAlmanac(page, size, w, 'almanac');
     }
+
+    await page.goto(BASE + '/');
+    await page.waitForTimeout(1500);
+    await checkFilter(page, size, `${tag} filter, signed out`, { signedIn: false });
 
     // 2. A find opened from its link.
     const id = await firstFindId(page);
@@ -355,6 +418,20 @@ async function runSize(browser, size) {
       if (!(await page.$('#bar-tab-almanac'))) await tap(page, w, '.auth-bar .bar-handle');
       if (await tap(page, w, '#bar-tab-almanac')) await checkAlmanac(page, size, w, 'almanac-signed-in');
     }
+
+    // Enough kinds in view for the filter's search box.
+    await page.evaluate(async (home) => {
+      const kinds = ['feijoa', 'pomegranate', 'orange', 'avocado', 'walnut', 'mint'];
+      for (const [i, fruitType] of kinds.entries()) {
+        await fetch('/api/pins', { method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('ffa_auth_token')}` },
+          body: JSON.stringify({ coordinates: { lat: home.latitude + 0.0004 * (i - 2), lng: home.longitude - 0.0006 }, fruitType, notes: '' }) });
+      }
+      for (const k of Object.keys(localStorage)) if (k.startsWith('ffa_cache_')) localStorage.removeItem(k);
+    }, HOME);
+    await page.reload();
+    await page.waitForTimeout(1500);
+    await checkFilter(page, size, `${tag} filter, signed in`, { signedIn: true });
 
     const w2 = `${tag} add a find`;
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('ffa:add-find')));

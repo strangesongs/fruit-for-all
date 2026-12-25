@@ -10,6 +10,8 @@ import { settledShelfEntry, shelfHeadText, shelfReachText } from './utils/season
 import { fetchWithRetry } from './utils/network.js';
 import AuthForm from './components/AuthForm.jsx';
 import AddFind from './components/AddFind.jsx';
+import KindFilter from './components/KindFilter.jsx';
+import { ALL_KINDS, kindShelfText, passesFilter } from './utils/kindFilter.js';
 import { ADMIN_PATH, sidebarCountLabel } from './utils/adminView.js';
 
 import './stylesheets/sidebar.css';
@@ -47,9 +49,12 @@ export default class Sidebar extends React.Component {
             // A short line after a save or delete ("added to the map"), then it fades.
             notice: '',
             
-            // Fruit type filter
-            selectedFruitFilter: 'all',
-            availableFruitTypes: [],
+            // Fruit filter (components/KindFilter.jsx): one kind, or every kind. The kinds
+            // on offer come from the map: what's in view, then further away (utils/kindFilter.js).
+            selectedFruitFilter: ALL_KINDS,
+            kindsInView: [],
+            kindsFurther: [],
+            filterOpen: false,
             
             // Sidebar collapse state — collapse on tiny screens by default for all users
             isCollapsed: initialTinyScreen,
@@ -258,7 +263,8 @@ export default class Sidebar extends React.Component {
     handlePinSummaryEvent = (event) => {
         const detail = event?.detail || {};
         this.setState({
-            availableFruitTypes: Array.isArray(detail.fruitTypes) ? detail.fruitTypes : [],
+            kindsInView: Array.isArray(detail.kinds) ? detail.kinds : [],
+            kindsFurther: Array.isArray(detail.kindsFurther) ? detail.kindsFurther : [],
             pinCount: Number.isFinite(detail.pinCount) ? detail.pinCount : 0,
             summary: detail.summary || null,
         });
@@ -273,10 +279,10 @@ export default class Sidebar extends React.Component {
         const detail = event?.detail || {};
         const shelf = detail.shelf || null;
         this.setState(prev => {
-            // Keep the chosen entry if the same kind is still on the shelf (the shelf is
-            // anchored, so it only changes when finds load or the anchor moves).
-            const prevKind = prev.shelf && prev.shelf.entries[prev.shelfIndex];
-            const idx = prevKind && shelf ? shelf.entries.findIndex(e => e.fruitType === prevKind.fruitType) : -1;
+            // Keep the chosen entry if it's still on the shelf (the shelf is anchored, so it
+            // only changes when finds load, the anchor moves or the fruit filter does).
+            const chosen = prev.shelf && prev.shelf.entries[prev.shelfIndex];
+            const idx = chosen && shelf ? shelf.entries.findIndex(e => this.shelfKey(e) === this.shelfKey(chosen)) : -1;
             return {
                 shelf,
                 shelfAnchor: detail.anchor || { kind: 'none', city: null },
@@ -285,6 +291,9 @@ export default class Sidebar extends React.Component {
             };
         });
     };
+
+    // An entry is a kind, or one find while the fruit filter is on.
+    shelfKey(entry) { return entry.id || entry.fruitType; }
 
     // A shelf entry: the first tap brings its find into view and numbers its pin;
     // tapping the entry you're already on opens the find.
@@ -351,7 +360,7 @@ export default class Sidebar extends React.Component {
     handleEditFindRequest = (e) => {
         const pin = e && e.detail && e.detail.pin;
         if (!pin || !this.state.authenticated) return;
-        this.setState({ addFind: { mode: 'edit', pin }, isMobileBarOpen: false, isCollapsed: this.state.isTinyScreen || this.state.isCollapsed });
+        this.setState({ addFind: { mode: 'edit', pin }, filterOpen: false, isMobileBarOpen: false, isCollapsed: this.state.isTinyScreen || this.state.isCollapsed });
     };
 
     // Add a find: signed out, it opens sign-in first (and resumes after); signed in,
@@ -359,12 +368,12 @@ export default class Sidebar extends React.Component {
     startAddFind = () => {
         if (!isAuthenticated()) {
             sessionStorage.setItem('ffa_guest_add_attempted', '1');
-            this.setState({ guestAddAttempted: true, isLoginMode: true, showAbout: false, isForgotMode: false, isCollapsed: false, isMobileBarOpen: true });
+            this.setState({ guestAddAttempted: true, isLoginMode: true, showAbout: false, isForgotMode: false, isCollapsed: false, isMobileBarOpen: true, filterOpen: false });
             return;
         }
         if (this.state.addFind) return;
         if (this.props.onSidebarOpen) this.props.onSidebarOpen(); // closes any open popup
-        this.setState({ addFind: { mode: 'add' }, isMobileBarOpen: false, isCollapsed: this.state.isTinyScreen || this.state.isCollapsed });
+        this.setState({ addFind: { mode: 'add' }, filterOpen: false, isMobileBarOpen: false, isCollapsed: this.state.isTinyScreen || this.state.isCollapsed });
     };
 
     handleInputChange = (field, value) => {
@@ -412,7 +421,7 @@ export default class Sidebar extends React.Component {
 
     handleLogout = () => {
         clearAuth();
-        if (this.props.onFilterChange) this.props.onFilterChange('all');
+        if (this.props.onFilterChange) this.props.onFilterChange(ALL_KINDS);
         if (this.props.onLogout) this.props.onLogout();
         this.setState({ 
             authenticated: false,
@@ -420,13 +429,15 @@ export default class Sidebar extends React.Component {
             addFind: null,
             isMobileBarOpen: false,
             myPinsActive: false,
-            selectedFruitFilter: 'all',
+            selectedFruitFilter: ALL_KINDS,
             guestAddAttempted: false,
             authUserName: '',
             authPassword: '',
             authEmail: '',
             authError: '',
-            availableFruitTypes: [],
+            kindsInView: [],
+            kindsFurther: [],
+            filterOpen: false,
             pinCount: 0
         });
     };
@@ -625,14 +636,12 @@ export default class Sidebar extends React.Component {
         }
     };
 
-    handleFilterChange = (e) => this.applyFruitFilter(e.target.value);
-
     // A find just added (or given another kind) that the fruit filter would hide: show
     // every kind again, so the find you saved is there when the map opens it.
     handleFindSavedEvent = (event) => {
         const pin = event?.detail?.pin;
         const { selectedFruitFilter } = this.state;
-        if (pin && selectedFruitFilter !== 'all' && pin.fruitType !== selectedFruitFilter) this.applyFruitFilter('all');
+        if (pin && !passesFilter(pin, selectedFruitFilter)) this.applyFruitFilter(ALL_KINDS);
     };
 
     applyFruitFilter = (fruitType) => {
@@ -651,7 +660,7 @@ export default class Sidebar extends React.Component {
     };
 
     collapse = () => {
-        this.setState({ isCollapsed: true, isMobileBarOpen: false, shelfFolded: true });
+        this.setState({ isCollapsed: true, isMobileBarOpen: false, shelfFolded: true, filterOpen: false });
     };
 
     handleNearestGoodBet = () => {
@@ -675,20 +684,53 @@ export default class Sidebar extends React.Component {
         );
     }
 
-    renderFruitFilter(id) {
+    isFiltered() { return this.state.selectedFruitFilter !== ALL_KINDS; }
+
+    openFilter = () => {
+        if (this.props.onSidebarOpen) this.props.onSidebarOpen(); // closes any open popup
+        this.setState({ filterOpen: true });
+    };
+
+    // Closed without choosing: back to where it was opened from.
+    closeFilter = () => {
+        this.setState({ filterOpen: false }, () => {
+            const opener = document.querySelector('[data-filter-open]');
+            if (opener) opener.focus({ preventScroll: true });
+        });
+    };
+
+    // Chosen: get the phone's bar or panel out of the way, so the map shows it.
+    // `nearest` comes with a kind that has none in view: go there.
+    chooseFilter = (kind, nearest) => {
+        this.applyFruitFilter(kind);
+        this.setState(prev => ({
+            isMobileBarOpen: false,
+            isCollapsed: prev.isTinyScreen || prev.isCollapsed,
+            shelfFolded: false,
+            shelfView: 'shelf',
+        }));
+        this.closeFilter();
+        if (nearest) {
+            // Two frames on: the bar is back and its height (--bottom-chrome) is known.
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                window.dispatchEvent(new CustomEvent('ffa:show-spot', { detail: nearest }));
+            }));
+        }
+    };
+
+    // The way into the filter; with one on, it names it and × shows every kind again.
+    renderFilterOpener(className = '') {
+        const on = this.isFiltered();
         return (
-            <select
-                id={id}
-                value={this.state.selectedFruitFilter}
-                onChange={this.handleFilterChange}
-                className="fruit-filter-select"
-                aria-label="filter by fruit"
-            >
-                <option value="all">all fruits</option>
-                {this.state.availableFruitTypes.map(fruit => (
-                    <option key={fruit} value={fruit}>{fruit}</option>
-                ))}
-            </select>
+            <div className={`filter-open${on ? ' is-on' : ''} ${className}`}>
+                <button type="button" className="filter-open__btn" data-filter-open onClick={this.openFilter}>
+                    {on ? `only ${this.state.selectedFruitFilter}` : 'filter by kind'}
+                </button>
+                {on && (
+                    <button type="button" className="filter-open__clear" aria-label="show every kind"
+                        onClick={() => this.applyFruitFilter(ALL_KINDS)}>×</button>
+                )}
+            </div>
         );
     }
 
@@ -740,9 +782,12 @@ export default class Sidebar extends React.Component {
         const { summary, pinCount } = this.state;
         const month = MONTH_NAMES[new Date().getMonth()];
         const ripe = summary ? summary.ripeCount : 0;
-        const sub = pinCount > 0
-            ? `${ripe} in season · ${pinCount} ${pinCount === 1 ? 'find' : 'finds'} in view`
-            : emptyViewLine(this.state.loadState);
+        const { loadState } = this.state;
+        const empty = emptyViewLine(loadState);
+        const finds = `${pinCount} ${pinCount === 1 ? 'find' : 'finds'} in view`;
+        const sub = this.isFiltered()
+            ? `only ${this.state.selectedFruitFilter} · ${pinCount === 0 && (loadState.trouble || loadState.loading) ? empty : finds}`
+            : pinCount > 0 ? `${ripe} in season · ${finds}` : empty;
         return (
             <div className="guest-bar-body">
                 {this.renderLogo(32, 'guest-bar-icon', 'fruit for all')}
@@ -927,7 +972,7 @@ export default class Sidebar extends React.Component {
                                     if (this.props.onToggleMyPins) this.props.onToggleMyPins();
                                 }}
                             >{myPinsActive ? 'showing my pins' : 'my pins'}</button>
-                            {this.renderFruitFilter('fruit-filter-mobile')}
+                            {this.renderFilterOpener()}
                         </div>
                         <p className="guest-bar-links-row">
                             {currentUser && <span className="bar-signed-in">signed in as {currentUser.userName}</span>}
@@ -949,7 +994,7 @@ export default class Sidebar extends React.Component {
     renderShelfHeadSub() {
         const { shelfAnchor } = this.state;
         const month = MONTH_NAMES[new Date().getMonth()];
-        const text = shelfHeadText(shelfAnchor, month);
+        const text = shelfHeadText(shelfAnchor, month, { filtered: this.isFiltered() });
         const link = (label, event) => (
             <>
                 <span aria-hidden="true"> · </span>
@@ -966,6 +1011,18 @@ export default class Sidebar extends React.Component {
         );
     }
 
+    // With the fruit filter on, the shelf is that kind's nearest finds: say so, and undo it.
+    renderShelfOnly() {
+        if (!this.isFiltered()) return null;
+        const count = kindShelfText(this.state.shelf);
+        return (
+            <p className="shelf-only">
+                <span><strong>only {this.state.selectedFruitFilter}</strong>{count && ` · ${count}`}</span>
+                <button type="button" className="shelf-head__link" onClick={() => this.applyFruitFilter(ALL_KINDS)}>show every kind</button>
+            </p>
+        );
+    }
+
     // What the shelf says when it has no entries to show.
     renderShelfEmpty(addFind) {
         const { shelf, shelfLoading, summary, pinCount, loadState } = this.state;
@@ -974,8 +1031,9 @@ export default class Sidebar extends React.Component {
             return <p className="shelf-empty">what's in season near you will show up here once the finds load.</p>;
         }
         if (!shelf || shelf.tier === 'nowhere' || (shelfLoading && (!shelf.entries || !shelf.entries.length))) {
-            return <p className="shelf-empty">looking for what's in season near you…</p>;
+            return <p className="shelf-empty">{this.isFiltered() ? `looking for ${this.state.selectedFruitFilter} near you…` : 'looking for what\'s in season near you…'}</p>;
         }
+        if (this.isFiltered()) return <p className="shelf-empty">no {this.state.selectedFruitFilter} logged nearby yet.</p>;
         const zone = summary && summary.zone;
         const hints = zone ? lookForHints(zone, month) : [];
         return (
@@ -989,14 +1047,14 @@ export default class Sidebar extends React.Component {
 
     renderShelfEntry(e, i) {
         const on = i === this.state.shelfIndex;
-        const meta = `${formatMiles(e.distanceMi)} · ${e.count} ${e.count === 1 ? 'find' : 'finds'}`;
+        const meta = `${formatMiles(e.distanceMi)} · ${e.id ? (e.ripe ? 'in season' : 'not in season') : `${e.count} ${e.count === 1 ? 'find' : 'finds'}`}`;
         return (
-            <li key={e.fruitType} data-entry className={`shelf-entry${on ? ' is-current' : ''}`}>
+            <li key={this.shelfKey(e)} data-entry className={`shelf-entry${on ? ' is-current' : ''}`}>
                 <button type="button" className="shelf-entry__btn" onClick={() => this.chooseShelfEntry(i)}
                     aria-current={on ? 'true' : undefined}
                     aria-label={`${e.fruitType}, ${meta}${on ? ', open this find' : ''}`}>
                     <span className="shelf-entry__top">
-                        {this.renderMark(e.family, 30)}
+                        {this.renderMark(e.family, 30, e.ripe !== false)}
                         <span className="shelf-entry__n">{i + 1}</span>
                     </span>
                     <span className="shelf-entry__name">{e.fruitType}</span>
@@ -1028,6 +1086,7 @@ export default class Sidebar extends React.Component {
                     </div>
                     <button type="button" className="btn shelf-head__add" onClick={this.startAddFind}>add a find</button>
                 </div>
+                {this.renderShelfOnly()}
 
                 {open && shelfView === 'almanac' && (
                     <div className="shelf-almanac">
@@ -1049,11 +1108,11 @@ export default class Sidebar extends React.Component {
                             )}
                         </p>
                     )}
-                    <ol className="shelf-entries" aria-label="in season nearby, nearest first"
+                    <ol className="shelf-entries" aria-label={this.isFiltered() ? `${this.state.selectedFruitFilter} nearby, nearest first` : 'in season nearby, nearest first'}
                         onTouchStart={this.handleShelfTouchStart} onTouchMove={this.handleShelfTouchMove}
                         onTouchEnd={this.handleShelfTouchEnd} onTouchCancel={this.handleShelfTouchEnd}
                         onWheel={this.handleShelfTouchMove} onScroll={this.handleShelfScroll}>
-                        {shelfIntro && (
+                        {shelfIntro && !this.isFiltered() && (
                             <li className="shelf-entry shelf-entry--intro">
                                 <span className="shelf-intro__title">free fruit, growing in public.</span>
                                 <span className="shelf-intro__body">mapped by neighbours. what's ready near you →</span>
@@ -1066,7 +1125,7 @@ export default class Sidebar extends React.Component {
                         {entries.length > 0
                             ? entries.map((e, i) => this.renderShelfEntry(e, i))
                             : <li className="shelf-entry shelf-entry--empty">{this.renderShelfEmpty(startSignIn)}</li>}
-                        {entries.length > 0 && (
+                        {entries.length > 0 && !this.isFiltered() && (
                             <li className="shelf-entry shelf-entry--more">
                                 <button type="button" className="shelf-head__link" onClick={() => this.setState({ shelfView: 'almanac' })}>
                                     see everything in season →
@@ -1081,12 +1140,14 @@ export default class Sidebar extends React.Component {
                     <div className="shelf-foot">
                         <button type="button" className="shelf-head__link" onClick={() => this.setState({ shelfView: 'almanac' })}>the almanac</button>
                         <span aria-hidden="true">·</span>
+                        <button type="button" className="shelf-head__link" data-filter-open onClick={this.openFilter}>filter</button>
+                        <span aria-hidden="true">·</span>
                         <button type="button" className="shelf-head__link" onClick={showAbout}>what is this?</button>
                         <span aria-hidden="true">·</span>
                         <button type="button" className="shelf-head__link" onClick={startSignIn}>sign in</button>
                         {entries.length > 1 && (
                             <span className="shelf-dots" aria-hidden="true">
-                                {entries.map((e, i) => <i key={e.fruitType} className={i === shelfIndex ? 'is-on' : ''} />)}
+                                {entries.map((e, i) => <i key={this.shelfKey(e)} className={i === shelfIndex ? 'is-on' : ''} />)}
                             </span>
                         )}
                     </div>
@@ -1116,11 +1177,12 @@ export default class Sidebar extends React.Component {
                     <button type="button" className="shelf-head__name" onClick={openPanel} aria-label="fruit for all: menu">fruit for all</button>
                     {shelfFolded && (
                         <button type="button" className="shelf-head__link shelf-strip__show" onClick={() => this.setState({ shelfFolded: false })}>
-                            in season ›
+                            {this.isFiltered() ? 'nearest ›' : 'in season ›'}
                         </button>
                     )}
                     <button type="button" className="btn shelf-head__add" onClick={addFind}>add a find</button>
                 </div>
+                {this.renderShelfOnly()}
                 {!shelfFolded && (e ? (
                     <div className="shelf-strip__row">
                         <button type="button" className="shelf-strip__step" aria-label="previous" onClick={() => this.stepShelf(-1)} disabled={entries.length < 2}>‹</button>
@@ -1129,7 +1191,7 @@ export default class Sidebar extends React.Component {
                                 <span className="shelf-entry__n">{i + 1}</span> {e.fruitType}
                             </span>
                             <span className="shelf-strip__meta">
-                                {formatMiles(e.distanceMi)} · {i + 1} of {entries.length} in season
+                                {formatMiles(e.distanceMi)} · {i + 1} of {entries.length}{e.id && !e.ripe ? ' · not in season' : ' in season'}
                                 {shelf.tier === 'anywhere' ? ' · nearest' : ''}
                             </span>
                         </button>
@@ -1208,9 +1270,9 @@ export default class Sidebar extends React.Component {
         };
     }
 
-    // Rendered by every layout: the add/edit flow (while it's open) and the notice line.
+    // Rendered by every layout: the add/edit flow and the fruit filter (while open), the notice line.
     renderAddFruitPopup() {
-        const { addFind, notice } = this.state;
+        const { addFind, notice, filterOpen, kindsInView, kindsFurther, selectedFruitFilter } = this.state;
         return (
             <>
                 {addFind && (
@@ -1221,6 +1283,17 @@ export default class Sidebar extends React.Component {
                         isAdmin={isAdmin()}
                         isTiny={this.state.isTinyScreen}
                         onClose={this.closeAddFind}
+                    />
+                )}
+                {filterOpen && (
+                    <KindFilter
+                        kinds={kindsInView}
+                        further={kindsFurther}
+                        selected={selectedFruitFilter}
+                        loadState={this.state.loadState}
+                        isTiny={this.state.isTinyScreen}
+                        onChoose={this.chooseFilter}
+                        onClose={this.closeFilter}
                     />
                 )}
                 {notice && <p className="ffa-notice" role="status">{notice}</p>}
@@ -1248,6 +1321,8 @@ export default class Sidebar extends React.Component {
                     : <span className="mobile-fab-close" aria-hidden="true">×</span>
                 }
             </button>
+
+            {isCollapsed && this.isFiltered() && this.renderFilterOpener('filter-chip')}
 
             {/* Compact panel — anchored just above the FAB */}
             {!isCollapsed && (
@@ -1317,21 +1392,7 @@ export default class Sidebar extends React.Component {
                     )}
 
                     {(!guestAddAttempted || authenticated) && !showAbout && (
-                    <div className="mobile-panel-filter">
-                        <select
-                            value={this.state.selectedFruitFilter}
-                            onChange={(e) => {
-                                this.setState({ selectedFruitFilter: e.target.value });
-                                if (this.props.onFilterChange) this.props.onFilterChange(e.target.value);
-                            }}
-                            className="fruit-filter-select"
-                        >
-                            <option value="all">all fruits</option>
-                            {this.state.availableFruitTypes.map(fruit => (
-                                <option key={fruit} value={fruit}>{fruit}</option>
-                            ))}
-                        </select>
-                    </div>
+                    <div className="mobile-panel-filter">{this.renderFilterOpener()}</div>
                     )}
 
                     {authenticated ? (
@@ -1434,23 +1495,7 @@ export default class Sidebar extends React.Component {
                         >add a find</button>
                     </div>
 
-                    <div className="filter-section">
-                        <label htmlFor="fruit-filter">filter by type:</label>
-                        <select
-                            id="fruit-filter"
-                            value={this.state.selectedFruitFilter}
-                            onChange={(e) => {
-                                this.setState({ selectedFruitFilter: e.target.value });
-                                if (this.props.onFilterChange) this.props.onFilterChange(e.target.value);
-                            }}
-                            className="fruit-filter-select"
-                        >
-                            <option value="all">all fruits</option>
-                            {this.state.availableFruitTypes.map(fruit => (
-                                <option key={fruit} value={fruit}>{fruit}</option>
-                            ))}
-                        </select>
-                    </div>
+                    <div className="filter-section">{this.renderFilterOpener()}</div>
 
                     <div className="bottom-section">
                         <p className="toggle-auth">
@@ -1556,23 +1601,7 @@ export default class Sidebar extends React.Component {
                         >my pins</button>
                     </div>
 
-                    <div className="filter-section">
-                        <label htmlFor="fruit-filter">filter by type:</label>
-                        <select
-                            id="fruit-filter"
-                            value={this.state.selectedFruitFilter}
-                            onChange={(e) => {
-                                this.setState({ selectedFruitFilter: e.target.value });
-                                if (this.props.onFilterChange) this.props.onFilterChange(e.target.value);
-                            }}
-                            className="fruit-filter-select"
-                        >
-                            <option value="all">all fruits</option>
-                            {this.state.availableFruitTypes.map(fruit => (
-                                <option key={fruit} value={fruit}>{fruit}</option>
-                            ))}
-                        </select>
-                    </div>
+                    <div className="filter-section">{this.renderFilterOpener()}</div>
 
                     {isAdmin() && this.renderAdminEntry()}
 

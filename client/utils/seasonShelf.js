@@ -127,9 +127,15 @@ export function areaFromYou(person, area) {
  * The running head's second line.
  * @param {{kind: 'precise'|'approx'|'area'|'none', city?: string|null, fromYou?: string}} anchor
  * @param {string} monthName  e.g. 'october'
+ * @param {{filtered?: boolean}} [opts]  the fruit filter is on: entries may be out of season
  */
-export function shelfHeadText(anchor, monthName) {
+export function shelfHeadText(anchor, monthName, { filtered = false } = {}) {
   const kind = anchor && anchor.kind;
+  if (filtered && kind !== 'approx') {
+    if (kind === 'precise') return 'near you';
+    if (kind === 'area') return anchor.fromYou || 'in this area';
+    return monthName;
+  }
   if (kind === 'precise') return `in season near you · ${monthName}`;
   if (kind === 'area') return anchor.fromYou ? `${anchor.fromYou} · ${monthName}` : `in season in this area · ${monthName}`;
   if (kind === 'approx') return anchor.city ? `near ${String(anchor.city).toLowerCase()} (approx.)` : 'near you (approx.)';

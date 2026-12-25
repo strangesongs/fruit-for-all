@@ -12,6 +12,7 @@ import { TINY_MAX, MOBILE_MAX, getBottomChromePx } from './utils/breakpoints.js'
 import { familyOf, markSvg } from './utils/fruitFamilies.js';
 import { ripenessOf, buildViewSummary, lookForHints, MONTH_NAMES, distanceMiles } from './utils/pinSummary.js';
 import { areaFromYou, buildShelf, SEARCH_AREA_MI } from './utils/seasonShelf.js';
+import { ALL_KINDS, buildKindShelf, kindsAmong, kindsFurther, passesFilter } from './utils/kindFilter.js';
 import { detectZoneFallback } from './utils/zoneFallback.js';
 import { popupPanDelta } from './utils/popupFit.js';
 import {
@@ -489,7 +490,7 @@ class Map extends Component {
             showMyPinsOnly: false,
             etag: null, // Store ETag for conditional requests
             zoom: 13, // Current zoom level
-            fruitFilter: 'all', // Filter for fruit types
+            fruitFilter: ALL_KINDS, // Filter for fruit types
             userLocation: null, // User's geolocation once resolved
             closePopupsSignal: 0, // Increment to close all open popups
             pinFlyTarget: null,  // Set to {lat, lng} to pan map to that pin
@@ -623,6 +624,7 @@ class Map extends Component {
         window.addEventListener('ffa:find-saved', this.handleFindSaved);
         window.addEventListener('ffa:popup-resize', this.keepPopupOnScreen);
         window.addEventListener('ffa:shelf-select', this.handleShelfSelect);
+        window.addEventListener('ffa:show-spot', this.handleShowSpot);
         window.addEventListener('ffa:shelf-search-area', this.searchThisArea);
         window.addEventListener('ffa:shelf-near-me', this.backToNearMe);
         window.addEventListener('online', this.handleOnline);
@@ -637,6 +639,8 @@ class Map extends Component {
         if (prevState.fruitFilter !== this.state.fruitFilter || prevState.showMyPinsOnly !== this.state.showMyPinsOnly) {
             this.publishPinSummary(this.state.pins);
         }
+        // The shelf starts over with another kind (or none): so does its mark on the map.
+        if (prevState.fruitFilter !== this.state.fruitFilter && this.state.shelfMark) this.setState({ shelfMark: null });
     }
 
     // Tapping a cluster zooms in to its finds (keeping them clear of the phone bar).
@@ -670,6 +674,7 @@ class Map extends Component {
         window.removeEventListener('ffa:popup-resize', this.keepPopupOnScreen);
         clearTimeout(this._popupFitTimer);
         window.removeEventListener('ffa:shelf-select', this.handleShelfSelect);
+        window.removeEventListener('ffa:show-spot', this.handleShowSpot);
         window.removeEventListener('ffa:shelf-search-area', this.searchThisArea);
         window.removeEventListener('ffa:shelf-near-me', this.backToNearMe);
     }
@@ -849,6 +854,15 @@ class Map extends Component {
     // and number its pin. No popup: the pin is one tap away.
     handleShelfSelect = (event) => {
         const c = event?.detail;
+        if (!c || !Number.isFinite(c.lat) || !Number.isFinite(c.lng)) return;
+        this.handleShowSpot(event);
+        this.setState({ shelfMark: { lat: c.lat, lng: c.lng } });
+    };
+
+    // Brings a spot into the visible map, above the phone's bar or shelf. Also the fruit
+    // filter's way to a kind with none in view.
+    handleShowSpot = (event) => {
+        const c = event?.detail;
         const map = this._leafletMap;
         if (!map || !c || !Number.isFinite(c.lat) || !Number.isFinite(c.lng)) return;
         const zoom = Math.max(map.getZoom(), 15); // clusters break up at 14
@@ -858,13 +872,17 @@ class Map extends Component {
         // Put the pin in the middle of the strip of map above the shelf.
         const centre = map.unproject(pt.add([0, size.y / 2 - visibleH / 2]), zoom);
         map.setView(centre, zoom, { animate: true, duration: 0.5 });
-        this.setState({ shelfMark: { lat: c.lat, lng: c.lng } });
     };
 
     publishShelf = (center) => {
         if (typeof window === 'undefined') return;
         const anchor = this.state.shelfAnchor;
-        const shelf = buildShelf(this.state.pins, anchor, new Date().getMonth() + 1);
+        const { pins, fruitFilter } = this.state;
+        const month = new Date().getMonth() + 1;
+        // With the fruit filter on, the shelf is that kind's nearest finds: the map hides the rest.
+        const shelf = fruitFilter === ALL_KINDS
+            ? buildShelf(pins, anchor, month)
+            : buildKindShelf(pins, anchor, month, fruitFilter);
         // The stamp appears once the map is beyond the shelf's reach from its anchor.
         let showSearchArea = false;
         if (anchor && center && !isAuthenticated()) {
@@ -1067,21 +1085,12 @@ class Map extends Component {
         if (typeof window === 'undefined') return;
         const excludeWords = ['test', 'tests', 'demo', 'testing', 'user'];
         const b = this._viewBounds;
+        const real = (pins || []).filter(p => !(p.fruitType && excludeWords.some(w => p.fruitType.toLowerCase().includes(w))));
         const visible = b
-            ? (pins || []).filter(p => p.coordinates
+            ? real.filter(p => p.coordinates
                 && p.coordinates.lat >= b.minLat && p.coordinates.lat <= b.maxLat
-                && p.coordinates.lng >= b.minLng && p.coordinates.lng <= b.maxLng
-                && !(p.fruitType && excludeWords.some(w => p.fruitType.toLowerCase().includes(w))))
-            : (pins || []);
-        const fruitTypes = [...new Set(visible
-            .map(pin => pin.fruitType)
-            .filter(Boolean)
-            .filter(type => {
-                const lowerType = type.toLowerCase();
-                return !excludeWords.some(word => lowerType.includes(word));
-            })
-        )].sort();
-
+                && p.coordinates.lng >= b.minLng && p.coordinates.lng <= b.maxLng)
+            : real;
         const lc = this._leafletMap ? this._leafletMap.getCenter() : null;
         const center = lc ? { lat: lc.lat, lng: lc.lng }
             : b ? { lat: (b.minLat + b.maxLat) / 2, lng: (b.minLng + b.maxLng) / 2 } : this.state.userLocation;
@@ -1089,14 +1098,18 @@ class Map extends Component {
         // markers, so the bar must not offer finds the user can't see.
         const { fruitFilter, showMyPinsOnly } = this.state;
         const me = showMyPinsOnly ? (getUser() || {}).userName : null;
-        const drawn = visible.filter(p => (fruitFilter === 'all' || p.fruitType === fruitFilter)
-            && (!me || p.submittedBy === me));
-        const summary = buildViewSummary(drawn, center, new Date().getMonth() + 1);
+        const month = new Date().getMonth() + 1;
+        const isMine = p => !me || p.submittedBy === me;
+        const mine = visible.filter(isMine);
+        const kinds = kindsAmong(mine, month); // what the fruit filter offers
+        const drawn = mine.filter(p => passesFilter(p, fruitFilter));
+        const summary = buildViewSummary(drawn, center, month);
         this.publishShelf(center);
         window.dispatchEvent(new CustomEvent('ffa:pins-summary', {
             detail: {
                 pinCount: drawn.length,
-                fruitTypes,
+                kinds,
+                kindsFurther: kindsFurther(real.filter(isMine), kinds, center, month),
                 authenticated: isAuthenticated(),
                 summary,
             },
@@ -1445,9 +1458,7 @@ class Map extends Component {
         });
         
         // Filter by selected fruit type if filter is active
-        if (fruitFilter !== 'all') {
-            filteredPins = filteredPins.filter(pin => pin.fruitType === fruitFilter);
-        }
+        filteredPins = filteredPins.filter(pin => passesFilter(pin, fruitFilter));
         
         // Filter to only current user's pins if active
         if (showMyPinsOnly && currentUsername) {
@@ -1468,10 +1479,10 @@ class Map extends Component {
             && (typeof window === 'undefined' || window.innerWidth <= MOBILE_MAX);
         // Only while something is being loaded for the map (not a slow location guess behind it).
         const note = connectionNote({
-            online, failure, hasFinds: filteredPins.length > 0,
+            online, failure, hasFinds: filteredPins.length > 0 || (fruitFilter !== ALL_KINDS && pins.length > 0),
             slow: slow && (loading || !!this._requestControllers.viewportPins),
         });
-        const showEmpty = !adding && !shelfMode && !loading && !note && !showMyPinsOnly && vb && inViewCount === 0 && fruitFilter === 'all';
+        const showEmpty = !adding && !shelfMode && !loading && !note && !showMyPinsOnly && vb && inViewCount === 0 && fruitFilter === ALL_KINDS;
         let emptyHints = [];
         if (showEmpty) {
             const c = this._leafletMap ? this._leafletMap.getCenter() : null;
@@ -1525,9 +1536,9 @@ class Map extends Component {
                             url='https://tiles.stadiamaps.com/tiles/stamen_terrain/{z}/{x}/{y}.png'
                             detectRetina={false}
                         />
-                        {!adding && (loading || filteredPins.length > 0) && (
+                        {!adding && (loading || filteredPins.length > 0 || fruitFilter !== ALL_KINDS) && (
                             <div className={`pin-count-badge${loading ? ' pin-count-badge--loading' : ''}`}>
-                                {loading ? 'loading…' : `${filteredPins.length} pin${filteredPins.length !== 1 ? 's' : ''}`}
+                                {loading ? 'loading…' : `${fruitFilter === ALL_KINDS ? '' : `only ${fruitFilter} · `}${filteredPins.length} pin${filteredPins.length !== 1 ? 's' : ''}`}
                             </div>
                         )}
                         {showEmpty && (
