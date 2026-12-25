@@ -32,6 +32,8 @@
 //     screen (iPhone: the steps unfold; Android: the browser's own question, once),
 //   - finds saved from an earlier visit: shown and marked when finds can't load, a removed
 //     one goes once finds load again, and signing out leaves none on the device,
+//   - opened from an iPhone's home screen: a solid top edge with the controls below it, and
+//     a shelf that asks where you are when nothing can tell,
 //   - /admin: every section and no error on desktop, the one-line note on phones.
 //
 // Needs Chromium for Playwright (CI: `npx playwright install --with-deps chromium`).
@@ -329,6 +331,46 @@ async function checkTrouble(browser, size, user) {
     check(where, pins > 0, 'no finds after "try again"');
   }
   errors.length = 0;   // the browser logs every failed request here, as it should
+  await context.close();
+}
+
+// Opened from an iPhone's home screen, with nothing to say where the person is: a solid
+// edge under the clock (iOS blurs the map without one), the controls below it, and a shelf
+// that asks instead of looking for ever, with its words on the screen.
+async function checkIosApp(browser, size) {
+  if (size.width > 768) return;
+  const { context, page, errors } = await newPage(browser, size, { userAgent: IPHONE_UA });
+  const where = `${size.width}×${size.height} iphone app`;
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'standalone', { value: true });
+    Object.defineProperty(navigator, 'permissions', { value: { query: async () => ({ state: 'prompt' }) } });
+  });
+  await page.route(/\/api\/locate/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"lat":null,"lng":null,"city":null}' }));
+  await page.goto(BASE + '/');
+  await page.waitForTimeout(2500);
+  const m = await measure(page, ['.top-edge', '.locate-me-btn', '.shelf-empty']);
+  const edge = m.boxes['.top-edge'];
+  const locate = m.boxes['.locate-me-btn'];
+  check(where, !!edge && edge.shown && edge.top === 0 && edge.w === m.innerW && edge.h >= 12, 'no solid edge at the top');
+  check(where, !!edge && !!locate && locate.top >= edge.bottom, 'locate-me is under the top edge');
+  inside(where, 'the shelf\'s message', m.boxes['.shelf-empty'], m);
+  noOverflow(where, m);
+  const said = await page.textContent('.shelf-empty', { timeout: 3000 }).catch(() => '');
+  check(where, /can't tell where you are/.test(said), `the shelf keeps looking ("${said}")`);
+  await shot(page, size, 'iphone-app');
+  await tap(page, where, '.shelf-empty >> text=search this area');
+  const entry = size.name === 'jelly' ? '.shelf-strip__name' : '.shelf-entry__name';
+  check(where, (await page.$$(entry)).length > 0, '"search this area" found nothing');
+
+  await page.goto(`${BASE}/find/${await firstFindId(page)}`);
+  const card = '.leaflet-popup-content-wrapper';
+  await page.waitForSelector(card, { timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(2000);
+  const p = await measure(page, [card, '.top-edge']);
+  inside(where, 'popup card', p.boxes[card], p, { bottomInset: size.width <= 360 ? 0 : p.chrome });
+  if (p.boxes[card]) check(where, p.boxes[card].top >= p.boxes['.top-edge'].bottom - 1, 'a find\'s card is under the top edge');
+  await shot(page, size, 'iphone-app-find');
+  noErrors(where, errors);
   await context.close();
 }
 
@@ -695,6 +737,8 @@ async function runSize(browser, size) {
     await checkInstallLink(browser, size, { iphone: true, user });
     await checkInstallLink(browser, size, { iphone: false, user });
   }
+
+  await checkIosApp(browser, size);
 
   // 8. The command center.
   {
