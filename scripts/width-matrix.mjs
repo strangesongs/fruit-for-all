@@ -28,9 +28,8 @@
 //   - finds that can't load (no connection, then our server down; signed out and in): the
 //     note is on screen, clear of locate-me and the bar, nothing claims the area is
 //     empty, and "try again" brings the finds back,
-//   - coming back on another day, on a phone: the home screen hint (iPhone: the steps;
-//     Android: the browser's own question) is on screen, clear of locate-me and the bar,
-//     waits a moment, leaves when the map is touched, steps aside for a find's popup, and never returns once answered; none on desktop,
+//   - "add to your home screen", signed out and in: in the phone and Jelly menus only, on
+//     screen (iPhone: the steps unfold; Android: the browser's own question, once),
 //   - finds saved from an earlier visit: shown and marked when finds can't load, a removed
 //     one goes once finds load again, and signing out leaves none on the device,
 //   - /admin: every section and no error on desktop, the one-line note on phones.
@@ -333,81 +332,46 @@ async function checkTrouble(browser, size, user) {
   await context.close();
 }
 
-// The home screen hint: `iphone` shows the steps, else the browser asks (faked here,
-// headless Chromium never offers).
-async function checkInstallHint(browser, size, { iphone }) {
+// "add to your home screen": on an iPhone the steps unfold; elsewhere the browser asks
+// (faked here, headless Chromium never offers). Never on the map, nor on desktop.
+async function checkInstallLink(browser, size, { iphone, user }) {
   const phone = size.width <= 768;
   const { context, page, errors } = await newPage(browser, size, phone && iphone ? { userAgent: IPHONE_UA } : {});
-  const where = `${size.width}×${size.height} home screen hint, ${iphone ? 'iphone' : 'android'}`;
-  const hint = '.install-hint';
-  const offer = () => page.evaluate(() => {
-    const e = new Event('beforeinstallprompt', { cancelable: true });
-    e.prompt = async () => { window.__prompted = (window.__prompted || 0) + 1; };
-    window.dispatchEvent(e);
-    return e.defaultPrevented;
-  });
-  const visit = async (url = '/') => {
-    await page.goto(BASE + url);
-    await page.waitForTimeout(1500);
-    return iphone ? null : offer();
-  };
-  const shown = async () => { await page.waitForTimeout(100); return page.isVisible(hint); };
-  const placed = async (step) => {
-    const m = await measure(page, [hint, ...CONTROLS]);
-    inside(where, 'the hint', m.boxes[hint], m, { bottomInset: size.width <= 360 ? 0 : m.chrome });
-    for (const c of CONTROLS) {
-      const b = m.boxes[c];
-      if (m.boxes[hint] && b && b.shown) check(where, !overlaps(m.boxes[hint], b), `the hint sits on ${c}`);
-    }
-    noOverflow(where, m);
+  const where = `${size.width}×${size.height} home screen link, ${iphone ? 'iphone' : 'android'}, ${user ? 'signed in' : 'signed out'}`;
+  const link = '.install-link';
+  await page.goto(BASE + '/');
+  if (user) await signIn(page, user);
+  await page.waitForTimeout(1500);
+  if (!iphone) {
+    const held = await page.evaluate(() => {
+      const e = new Event('beforeinstallprompt', { cancelable: true });
+      e.prompt = async () => { window.__prompted = (window.__prompted || 0) + 1; };
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+    check(where, held === phone, phone ? 'the browser\'s banner is not held back' : 'takes over the browser\'s own offer on desktop');
+  }
+  check(where, !(await page.$(link)), 'shows before a menu is opened');
+  if (phone) {
+    if (size.name === 'jelly') {
+      await tap(page, where, user ? '.mobile-fab' : '.shelf-strip .shelf-head__name');
+      if (!user) await tap(page, where, '.mobile-panel >> text=what is fruit for all?');
+    } else await tap(page, where, user ? '.auth-bar .bar-handle' : '.shelf-foot >> text=what is this?');
+    await page.locator(link).scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
+    check(where, await tappable(page, link), 'the link is missing or covered');
+    const step = `home-screen-${iphone ? 'iphone' : 'android'}${user ? '-signed-in' : ''}`;
     await shot(page, size, step);
-  };
-
-  const quiet = () => page.waitForTimeout(4200);   // QUIET_MS
-  const anotherDay = () => page.evaluate(() => localStorage.removeItem('ffa_install_shown'));
-
-  await visit();
-  await quiet();
-  check(where, !(await shown()), 'shows on a first visit');
-  await page.evaluate(() => localStorage.setItem('ffa_visited', '2026-1-1'));
-  const held = await visit();
-  if (!phone) {
-    await quiet();
-    check(where, !(await shown()), 'shows on desktop');
-    check(where, held !== true, 'takes over the browser\'s own offer on desktop');
-  } else {
-    check(where, !(await shown()), 'shows straight away');
-    await quiet();
-    check(where, await shown(), 'missing on a second day');
-    await placed(iphone ? 'home-screen-iphone' : 'home-screen-android');
-    const box = (await measure(page, [hint])).boxes[hint];
-    if (box) await page.mouse.click(size.width - 30, box.bottom + 20);   // the map just below it
-    check(where, !(await shown()), 'stays after the map was touched');
-    await visit();
-    await quiet();
-    check(where, !(await shown()), 'shows twice in a day');
-
-    await anotherDay();
-    await visit(`/find/${await firstFindId(page)}`);
-    await page.waitForSelector('.leaflet-popup-content-wrapper', { timeout: 10000 }).catch(() => {});
-    await quiet();
-    check(where, !(await shown()), 'stays up over an open find');
-    await visit();
-    await quiet();
-    const button = `${hint} .install-hint__link`;
-    check(where, await tappable(page, button), 'its button is covered');
-    await tap(page, where, button);
-    if (iphone) {
-      await placed('home-screen-steps');
-      await tap(page, where, button);   // "got it"
-    } else {
-      check(where, await page.evaluate(() => window.__prompted) === 1, '"add it" should ask the browser once');
+    if (await tap(page, where, link)) {
+      if (iphone) {
+        const m = await measure(page, ['.install-steps']);
+        inside(where, 'the steps', m.boxes['.install-steps'], m);
+        noOverflow(where, m);
+        await shot(page, size, `${step}-steps`);
+      } else {
+        check(where, await page.evaluate(() => window.__prompted) === 1, 'the link should ask the browser once');
+        check(where, !(await page.$(link)), 'the link stays with nothing left to ask');
+      }
     }
-    check(where, !(await shown()), 'stays after it was answered');
-    await anotherDay();
-    await visit();
-    await quiet();
-    check(where, !(await shown()), 'comes back after it was answered');
   }
   noErrors(where, errors);
   await context.close();
@@ -706,9 +670,11 @@ async function runSize(browser, size) {
   await checkTrouble(browser, size, 'widths');
   await checkSaved(browser, size);
 
-  // 7. Coming back: the home screen hint.
-  await checkInstallHint(browser, size, { iphone: true });
-  await checkInstallHint(browser, size, { iphone: false });
+  // 7. The home screen link.
+  for (const user of [null, 'widths']) {
+    await checkInstallLink(browser, size, { iphone: true, user });
+    await checkInstallLink(browser, size, { iphone: false, user });
+  }
 
   // 8. The command center.
   {

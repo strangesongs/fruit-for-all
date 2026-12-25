@@ -11,6 +11,7 @@ import { fetchWithRetry } from './utils/network.js';
 import AuthForm from './components/AuthForm.jsx';
 import AddFind from './components/AddFind.jsx';
 import KindFilter from './components/KindFilter.jsx';
+import InstallLink from './components/InstallLink.jsx';
 import { ALL_KINDS, kindShelfText, passesFilter } from './utils/kindFilter.js';
 import { ADMIN_PATH, sidebarCountLabel } from './utils/adminView.js';
 
@@ -979,6 +980,7 @@ export default class Sidebar extends React.Component {
                             <span aria-hidden="true"> · </span>
                             <button type="button" className="secondary-link" onClick={this.handleLogout}>sign out</button>
                         </p>
+                        <InstallLink />
                     </div>
                 )}
             </div>
@@ -1230,6 +1232,7 @@ export default class Sidebar extends React.Component {
                             <p className="about-copy-body">only add finds genuinely accessible to anyone — nothing behind fences or on private property.</p>
                             <p className="about-copy-meta">open source — <a href="https://github.com/strangesongs/fruit-for-all" className="about-link-ext" target="_blank" rel="noreferrer">view on github</a></p>
                             <p className="about-copy-meta">say hello — <a href="mailto:admin@fruitforall.app" className="about-link-ext">admin@fruitforall.app</a></p>
+                            <InstallLink />
                             <p className="toggle-auth">
                                 <button type="button" onClick={() => this.setState({ showAbout: false, guestAddAttempted: false })} className="toggle-link">← back</button>
                             </p>
@@ -1360,6 +1363,7 @@ export default class Sidebar extends React.Component {
                                 <p className="about-copy-body">only add finds genuinely accessible to anyone — nothing behind fences or on private property.</p>
                                 <p className="about-copy-meta">open source — <a href="https://github.com/strangesongs/fruit-for-all" className="about-link-ext" target="_blank" rel="noreferrer">view on github</a></p>
                                 <p className="about-copy-meta">say hello — <a href="mailto:admin@fruitforall.app" className="about-link-ext">admin@fruitforall.app</a></p>
+                                <InstallLink />
                             </div>
                             <p className="toggle-auth">
                                 <button type="button" onClick={() => this.setState({ showAbout: false })} className="toggle-link">← back</button>
@@ -1395,6 +1399,7 @@ export default class Sidebar extends React.Component {
                     <div className="mobile-panel-filter">{this.renderFilterOpener()}</div>
                     )}
 
+                    {authenticated && <InstallLink />}
                     {authenticated ? (
                         <button type="button" className="mobile-panel-btn mobile-panel-logout-btn" onClick={this.handleLogout}>
                             logout
