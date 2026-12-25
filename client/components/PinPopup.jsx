@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 
 import { familyOf, familyLabel, markSvg } from '../utils/fruitFamilies.js';
 import { seasonInfoFor, seasonLine, zoneOf } from '../utils/pinSummary.js';
+import { directionsLinks } from '../utils/directions.js';
 import { API_BASE } from '../utils/config.js';
 import {
   findUrl, findSummary, REPORT_REASONS, REPORT_NOTE_MAX, validateReport,
@@ -235,7 +236,7 @@ export default function PinPopup({
   const added = pin.createdAt
     ? new Date(pin.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toLowerCase()
     : null;
-  const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${pin.coordinates.lat},${pin.coordinates.lng}`;
+  const directions = directionsLinks(pin.coordinates, navigator);
   const canEdit = isMyPin || isAdmin;
 
   return (
@@ -310,13 +311,18 @@ export default function PinPopup({
         ) : (
           <span className="entry-thanks">thanks for checking</span>
         )}
-        <a className="entry-directions" href={directionsUrl} target="_blank" rel="noopener noreferrer">directions</a>
+        <a className="entry-directions" href={directions.main} rel="noopener noreferrer"
+          // Apple Maps opens over the page; a new tab would be left behind, blank.
+          target={directions.apple ? undefined : '_blank'}>directions</a>
       </div>
       {confirmError && <p className="freshness-line confirm-error">{confirmError}</p>}
 
       {reportState === 'idle' && (
         <div className="entry-links">
           <button type="button" className="entry-link" onClick={handleShare}>share</button>
+          {directions.google && (
+            <a className="entry-link" href={directions.google} target="_blank" rel="noopener noreferrer">google maps</a>
+          )}
           {!canEdit && (
             // A tick's wait, as with delete: the click must land before the contents swap.
             <button type="button" className="entry-link"

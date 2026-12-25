@@ -31,3 +31,32 @@ export function parseLastLocation(raw) {
     } catch (e) { /* ignore */ }
     return null;
 }
+
+// ── Saying why, before the browser asks ────────────────────────────────────
+// The browser's own question gives no reason, so ours comes first, unless the browser
+// won't ask (already allowed or blocked) or this person has shared their location here
+// before. That last part has to be remembered: Safari's permissions API answers
+// "prompt" after every page load, whatever was chosen.
+export const LOCATION_SHARED_KEY = 'ffa_location_shared';
+
+export const LOCATION_REASONS = {
+    near: 'to show what’s in season near you, we need your location. your browser will ask next. we don’t save it.',
+    add: 'finds go where you’re standing, so we need your location to add one. your browser will ask next. only the spot you choose is saved.',
+};
+
+export async function shouldExplainLocation(nav, storage) {
+    let state = 'prompt';
+    try {
+        state = (await nav.permissions.query({ name: 'geolocation' })).state;
+    } catch (e) { /* no permissions API */ }
+    if (state !== 'prompt') return false;
+    try { return storage.getItem(LOCATION_SHARED_KEY) !== '1'; } catch (e) { return true; }
+}
+
+// Call with true once a location arrives, false when it's refused.
+export function rememberLocationShared(storage, shared) {
+    try {
+        if (shared) storage.setItem(LOCATION_SHARED_KEY, '1');
+        else storage.removeItem(LOCATION_SHARED_KEY);
+    } catch (e) { /* private mode */ }
+}

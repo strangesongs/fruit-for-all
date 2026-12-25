@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isAppleMobile, locateErrorMessage, parseLastLocation, LOCATE_OPTIONS } from '../../client/utils/geolocation.js';
+import {
+    isAppleMobile, locateErrorMessage, parseLastLocation, LOCATE_OPTIONS,
+    LOCATION_REASONS, rememberLocationShared, shouldExplainLocation,
+} from '../../client/utils/geolocation.js';
 
 test('isAppleMobile detects iPhone and iPadOS, not Android or desktop Mac', () => {
     assert.equal(isAppleMobile('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 5), true);
@@ -37,4 +40,35 @@ test('parseLastLocation accepts valid coords and rejects junk', () => {
 
 test('locate options do not reuse an old fix for long', () => {
     assert.ok(LOCATE_OPTIONS.maximumAge <= 60 * 1000);
+});
+
+const navWith = (state) => ({ permissions: { query: async () => ({ state }) } });
+function fakeStorage() {
+    const m = new Map();
+    return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
+}
+
+test('the reason comes first only when the browser is going to ask', async () => {
+    assert.equal(await shouldExplainLocation(navWith('prompt'), fakeStorage()), true);
+    assert.equal(await shouldExplainLocation(navWith('granted'), fakeStorage()), false);
+    assert.equal(await shouldExplainLocation(navWith('denied'), fakeStorage()), false);
+    assert.equal(await shouldExplainLocation({}, fakeStorage()), true); // no permissions API
+});
+
+test('the reason is not repeated after sharing, and returns after a refusal', async () => {
+    const storage = fakeStorage();
+    rememberLocationShared(storage, true);
+    assert.equal(await shouldExplainLocation(navWith('prompt'), storage), false);
+    rememberLocationShared(storage, false);
+    assert.equal(await shouldExplainLocation(navWith('prompt'), storage), true);
+});
+
+test('blocked storage does not break asking', async () => {
+    const broken = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); }, removeItem() { throw new Error('no'); } };
+    assert.doesNotThrow(() => rememberLocationShared(broken, true));
+    assert.equal(await shouldExplainLocation(navWith('prompt'), broken), true);
+});
+
+test('reasons are lowercase', () => {
+    for (const r of Object.values(LOCATION_REASONS)) assert.equal(r, r.toLowerCase());
 });
