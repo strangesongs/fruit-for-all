@@ -9,7 +9,8 @@ import ResetPassword from './ResetPassword.jsx';
 import { RESET_PATH, takeResetToken } from './utils/resetToken.js';
 import { registerServiceWorker } from './registerServiceWorker.js';
 import { MOBILE_QUERY } from './utils/breakpoints.js';
-import { watchInstallOffer } from './utils/install.js';
+import { isRunningAsApp, watchInstallOffer } from './utils/install.js';
+import { isAppleMobile } from './utils/geolocation.js';
 import { isAdminPath } from './utils/adminView.js';
 
 const Map = React.lazy(() => import('./map.jsx'));
@@ -115,6 +116,7 @@ class App extends Component {
   render() {
     return (
       <div className="main-layout">
+        <div className="top-edge" aria-hidden="true" />
         <Sidebar 
           ref={this.sidebarRef}
           onPinSubmitted={this.handlePinSubmitted}
@@ -132,6 +134,12 @@ class App extends Component {
       </div>
     );
   }
+}
+
+// Opened from an iPhone's home screen: iOS blurs the top of the map unless something solid
+// is there (.top-edge in sidebar.css).
+if (isRunningAsApp(window) && isAppleMobile(navigator.userAgent, navigator.maxTouchPoints)) {
+  document.documentElement.classList.add('ios-app');
 }
 
 const root = createRoot(document.getElementById('root'));

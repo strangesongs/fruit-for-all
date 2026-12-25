@@ -78,6 +78,32 @@ html, body {
     overflow: clip;
 }
 
+/* The app opened from an iPhone's home screen (html.ios-app, set in index.js). iOS 26 blurs
+   whatever is under the clock, and a little below it, unless a solid fixed bar at least 90%
+   of the screen wide sits at the very top; then it colours the clock's strip to match. So:
+   a slim edge of paper with a rule under it, and the map (with all its controls) starts
+   below. Under 10px tall, WebKit may miss it. */
+.top-edge { display: none; }
+@media (max-width: 768px) {
+    .ios-app { --top-edge: calc(12px + env(safe-area-inset-top, 0px)); }
+    .ios-app .top-edge {
+        display: block;
+        position: fixed;
+        z-index: 900;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: var(--top-edge);
+        box-sizing: border-box;
+        background-color: var(--paper);
+        border-bottom: 1px solid var(--text);
+    }
+    .ios-app .map-area {
+        --app-viewport-height: calc(100dvh - var(--top-edge)); /* popups measure by it too */
+        top: var(--top-edge);
+    }
+}
+
 .sidebar {
     position: fixed;
     top: 20px;
@@ -1883,6 +1909,13 @@ button.shelf-head__link {
 .shelf-entry--empty {
     flex-basis: calc(100vw - 48px);
     border-right-color: transparent;
+}
+
+/* Beside the introduction it takes the room that's left, instead of running off the screen */
+.shelf-entry--intro + .shelf-entry--empty {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-right: 0;
 }
 
 .shelf-entry--more {

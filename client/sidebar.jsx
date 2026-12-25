@@ -96,6 +96,7 @@ export default class Sidebar extends React.Component {
             shelf: null,
             shelfAnchor: { kind: 'none', city: null },
             shelfLoading: true,
+            shelfLost: false,    // nothing could tell where the person is
             loadState: { loading: true, trouble: false }, // from the map (ffa:load-state)
             shelfIndex: -1,      // the entry you're on (-1: none chosen yet)
             shelfView: 'shelf',  // 'shelf' | 'almanac'
@@ -291,6 +292,7 @@ export default class Sidebar extends React.Component {
                 shelf,
                 shelfAnchor: detail.anchor || { kind: 'none', city: null },
                 shelfLoading: !!detail.loading,
+                shelfLost: !!detail.lost,
                 shelfIndex: idx,
             };
         });
@@ -1049,10 +1051,21 @@ export default class Sidebar extends React.Component {
 
     // What the shelf says when it has no entries to show.
     renderShelfEmpty(addFind) {
-        const { shelf, shelfLoading, summary, pinCount, loadState } = this.state;
+        const { shelf, shelfLoading, shelfLost, summary, pinCount, loadState } = this.state;
         const month = new Date().getMonth() + 1;
         if (pinCount === 0 && loadState.trouble) {
             return <p className="shelf-empty">what's in season near you will show up here once the finds load.</p>;
+        }
+        if (shelfLost && !shelfLoading) {
+            const link = (label, event) => (
+                <button type="button" className="shelf-head__link"
+                    onClick={() => window.dispatchEvent(new CustomEvent(event))}>{label}</button>
+            );
+            return (
+                <p className="shelf-empty">
+                    we can't tell where you are. {link('use my location', 'ffa:locate-me')} or {link('search this area', 'ffa:shelf-search-area')}.
+                </p>
+            );
         }
         if (!shelf || shelf.tier === 'nowhere' || (shelfLoading && (!shelf.entries || !shelf.entries.length))) {
             return <p className="shelf-empty">{this.isFiltered() ? `looking for ${this.state.selectedFruitFilter} near you…` : 'looking for what\'s in season near you…'}</p>;
@@ -1140,7 +1153,7 @@ export default class Sidebar extends React.Component {
                             <li className="shelf-entry shelf-entry--intro">
                                 <span className="shelf-intro__title">free fruit, growing in public.</span>
                                 <span className="shelf-intro__body">mapped by neighbours. what's ready near you →</span>
-                                {shelfAnchor.kind === 'none' && (
+                                {shelfAnchor.kind === 'none' && !(this.state.shelfLost && !this.state.shelfLoading) && (
                                     <button type="button" className="shelf-head__link"
                                         onClick={() => window.dispatchEvent(new CustomEvent('ffa:locate-me'))}>use my location</button>
                                 )}

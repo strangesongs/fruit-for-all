@@ -645,6 +645,7 @@ class Map extends Component {
         window.addEventListener('ffa:show-spot', this.handleShowSpot);
         window.addEventListener('ffa:shelf-search-area', this.searchThisArea);
         window.addEventListener('ffa:shelf-near-me', this.backToNearMe);
+        window.addEventListener('ffa:shelf-search-area', this.searchThisArea);
         window.addEventListener('online', this.handleOnline);
         window.addEventListener('offline', this.handleOffline);
         this.publishLoadState();
@@ -697,6 +698,7 @@ class Map extends Component {
         window.removeEventListener('ffa:show-spot', this.handleShowSpot);
         window.removeEventListener('ffa:shelf-search-area', this.searchThisArea);
         window.removeEventListener('ffa:shelf-near-me', this.backToNearMe);
+        window.removeEventListener('ffa:shelf-search-area', this.searchThisArea);
     }
 
     // An open popup grew (PinPopup's ResizeObserver), or one just opened and PanToPin's
@@ -949,6 +951,8 @@ class Map extends Component {
                 } : { kind: 'none', city: null },
                 shelf,
                 loading: this.state.loading,
+                // The lookup is over and nothing says where this person is: the shelf asks them.
+                lost: this._ipDone && !anchor,
             },
         }));
     };
@@ -1256,6 +1260,7 @@ class Map extends Component {
             this._ipDone = true;
             this.finishRequest('ipLocate', controller);
         }
+        this.publishPinSummary(this.state.pins); // the shelf stops "looking"
         if (this.linkHoldsView()) return;
         // No IP location: load the area around where the map is (the default centre on
         // first load), not an unbounded list from anywhere in the world.
