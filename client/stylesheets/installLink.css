@@ -7,7 +7,7 @@
     background: none;
     border: none;
     font-family: var(--font);
-    font-size: 15px;
+    font-size: var(--size-text);
     color: var(--fig);
     text-align: left;
     text-decoration: underline;
@@ -17,12 +17,12 @@
 .install-steps {
     margin: 0 0 8px;
     font-family: var(--font);
-    font-size: 15px;
+    font-size: var(--size-text);
     line-height: 1.35;
     color: var(--text);
 }
 .install-steps ol { margin: 0; padding: 0 0 0 20px; list-style: decimal; }
-.install-steps li { margin: 0 0 5px; padding: 0; }
+.install-steps li { font-size: inherit; margin: 0 0 5px; padding: 0; }
 .install-steps p { margin: 4px 0 0; font-style: italic; }
 .install-steps__icon { vertical-align: -4px; }
 

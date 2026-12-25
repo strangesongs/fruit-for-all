@@ -36,12 +36,12 @@
 .admin-title {
     margin: 0;
     font-family: var(--font);
-    font-size: 34px;
+    font-size: 34px; /* the masthead, not text: the one size of its own */
     line-height: 1.05;
     font-weight: 700;
 }
 .admin-title span { font-weight: 400; color: var(--fig); }
-.admin-head__line { margin: 0; font-size: 15px; color: var(--text-muted); }
+.admin-head__line { margin: 0; font-size: var(--size-text); color: var(--text-muted); }
 
 /* ── rules ───────────────────────────────────────────────────── */
 .admin-rule { display: flex; flex-direction: column; gap: 2px; margin: 8px 0 4px; }
@@ -63,14 +63,14 @@
 .admin-section__title {
     margin: 0;
     font-family: var(--font);
-    font-size: 26px;
+    font-size: var(--size-title);
     font-weight: 700;
     scroll-margin-top: 24px;
 }
-.admin-section__note { font-size: 14px; color: var(--text-muted); }
+.admin-section__note { font-size: var(--size-small); color: var(--text-muted); }
 .admin-subhead {
     margin: 22px 0 6px;
-    font-size: 13px;
+    font-size: var(--size-small);
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -78,26 +78,26 @@
 }
 
 .admin-muted { color: var(--text-muted); }
-.admin-small { font-size: 13px; }
+.admin-small { font-size: var(--size-small); }
 .admin-aside {
     margin: 8px 0 0;
     border: 3px dotted var(--text);
     padding: 14px 16px;
     font-family: var(--font);
     font-style: italic;
-    font-size: 17px;
+    font-size: var(--size-text);
     line-height: 1.4;
 }
 .admin-note {
     margin: 0;
     font-family: var(--font);
     font-style: italic;
-    font-size: 17px;
+    font-size: var(--size-text);
     line-height: 1.4;
 }
 .admin-error, .admin-row-error {
     margin: 6px 0 0;
-    font-size: 14px;
+    font-size: var(--size-small);
     color: var(--fig);
     font-weight: 600;
 }
@@ -114,7 +114,7 @@
     border-radius: 3px;
     box-shadow: 3px 3px 0 var(--persimmon);
     font-family: var(--font);
-    font-size: 16px;
+    font-size: var(--size-text);
     text-decoration: none;
     cursor: pointer;
     align-self: flex-start;
@@ -131,12 +131,12 @@
 }
 .admin-btn--outline:hover { background: var(--card); color: var(--text); }
 .admin-btn--outline:active { transform: none; }
-.admin-btn--small { min-height: 34px; padding: 0 12px; font-size: 15px; }
+.admin-btn--small { min-height: 34px; padding: 0 12px; font-size: var(--size-text); }
 .admin-btn:focus-visible, .admin-link:focus-visible, .admin-fold__toggle:focus-visible {
     outline: 2px solid var(--fig);
     outline-offset: 3px;
 }
-.admin-link { font-family: var(--font); font-size: 16px; color: var(--fig); }
+.admin-link { font-family: var(--font); font-size: var(--size-text); color: var(--fig); }
 .admin-link:hover { color: var(--text); }
 
 .admin-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 6px; }
@@ -146,9 +146,9 @@
 .admin-mark { flex-shrink: 0; width: 44px; height: 44px; display: inline-flex; color: var(--text); }
 .admin-report__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .admin-report__top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.admin-report__kind { font-family: var(--font); font-size: 22px; font-weight: 700; line-height: 1.1; }
+.admin-report__kind { font-family: var(--font); font-size: var(--size-name); font-weight: 700; line-height: 1.1; }
 .admin-tag {
-    font-size: 13px;
+    font-size: var(--size-small);
     font-weight: 700;
     letter-spacing: 0.04em;
     color: var(--paper);
@@ -157,7 +157,7 @@
     border-radius: 2px;
 }
 
-.admin-fold { margin: 12px 0 0; font-size: 14px; }
+.admin-fold { margin: 12px 0 0; font-size: var(--size-small); }
 .admin-fold__toggle {
     background: none;
     border: 0;
@@ -180,10 +180,10 @@
     align-items: baseline;
     padding: 10px 0;
     border-bottom: 1px solid var(--border);
-    font-size: 15px;
+    font-size: var(--size-text);
 }
 .admin-activity__what { font-weight: 600; }
-.admin-activity__kind { font-family: var(--font); font-size: 17px; }
+.admin-activity__kind { font-family: var(--font); font-size: var(--size-text); }
 .admin-activity__kind .admin-small { font-family: var(--font-sans); }
 .admin-activity__who { color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; }
 .admin-activity__row > :last-child { text-align: right; }
@@ -191,7 +191,7 @@
 /* ── finds to review, hidden ────────────────────────────────── */
 .admin-stale { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--border); }
 .admin-stale__top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.admin-stale__kind { font-family: var(--font); font-size: 20px; font-weight: 700; }
+.admin-stale__kind { font-family: var(--font); font-size: var(--size-name); font-weight: 700; }
 
 .admin-hidden {
     display: flex;
@@ -203,7 +203,7 @@
     border-bottom: 1px solid var(--border);
 }
 .admin-hidden + .admin-hidden { border-top: 0; }
-.admin-hidden__kind { font-family: var(--font); font-size: 18px; color: var(--ink-soft); }
+.admin-hidden__kind { font-family: var(--font); font-size: var(--size-name); color: var(--ink-soft); }
 .admin-hidden__meta { flex: 1 1 160px; }
 
 /* ── below 768px: one line and the way back ─────────────────── */
@@ -223,15 +223,15 @@
 .admin-narrow__title {
     margin: 0;
     font-family: var(--font);
-    font-size: 28px;
+    font-size: var(--size-title);
     line-height: 1.15;
     font-weight: 700;
 }
-.admin-narrow .admin-btn { min-height: 44px; font-size: 17px; }
+.admin-narrow .admin-btn { min-height: 44px; font-size: var(--size-text); }
 
 /* ── season data ────────────────────────────────────────────── */
-.admin-season__lead { margin: 0 0 12px; font-size: 15px; line-height: 1.45; }
-.admin-season__legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 12px; font-size: 13px; color: var(--ink-soft); }
+.admin-season__lead { margin: 0 0 12px; font-size: var(--size-text); line-height: 1.45; }
+.admin-season__legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 12px; font-size: var(--size-small); color: var(--ink-soft); }
 .admin-season__legend > span { display: inline-flex; align-items: center; gap: 6px; }
 .admin-season__key { display: inline-block; width: 14px; height: 10px; }
 .admin-season__key--checked { background: var(--leaf); }
@@ -245,12 +245,12 @@
     align-items: center;
     padding: 5px 0;
 }
-.admin-season__label { font-size: 14px; font-weight: 600; }
+.admin-season__label { font-size: var(--size-small); font-weight: 600; }
 .admin-season__bar { display: flex; height: 12px; }
 .admin-season__seg { flex: 0 0 0px; min-width: 0; }
 .admin-season__seg--checked { background: var(--leaf); }
 .admin-season__seg--unchecked { background: var(--citron); }
 .admin-season__seg--none { box-sizing: border-box; border: 1px dashed var(--text); }
 .admin-season__nums { text-align: right; }
-.admin-season__missing { margin: 0 0 8px; font-size: 14px; line-height: 1.45; }
-.admin-season__missing span { font-family: var(--font); font-style: italic; font-size: 15px; color: var(--ink-soft); }
+.admin-season__missing { margin: 0 0 8px; font-size: var(--size-small); line-height: 1.45; }
+.admin-season__missing span { font-family: var(--font); font-style: italic; font-size: var(--size-small); color: var(--ink-soft); }
