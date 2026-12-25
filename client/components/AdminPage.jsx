@@ -12,7 +12,7 @@ import { logoSvg } from '../utils/logo.js';
 import { familyOf, markSvg } from '../utils/fruitFamilies.js';
 import { findPath } from '../utils/findLinks.js';
 import {
-  agoLabel, whenLabel, shortDate, todayLabel, countsLine, reportCountLabel, whoLabel,
+  agoLabel, whenLabel, shortDate, todayLabel, countsLine, reportCountLabel, whoLabel, NO_ACCOUNT,
   activityWords, reasonTag, hiddenReasonLabel, handledSummary,
 } from '../utils/adminView.js';
 import { seasonCoverage } from '../utils/seasonCoverage.js';
@@ -220,7 +220,7 @@ export default class AdminPage extends Component {
                   </div>
                   {r.note && <p className="admin-note">{r.note}</p>}
                   <span className="admin-muted admin-small">
-                    reported {agoLabel(r.createdAt)} · added by {r.addedBy}, {shortDate(r.findAddedAt)}
+                    reported {agoLabel(r.createdAt)} · added by {r.addedBy || NO_ACCOUNT}, {shortDate(r.findAddedAt)}
                   </span>
                   <div className="admin-actions">
                     <button
@@ -290,7 +290,7 @@ export default class AdminPage extends Component {
                 <span className="admin-activity__kind">
                   {a.fruitType} {words.detail && <span className="admin-muted admin-small">{words.detail}</span>}
                 </span>
-                <span className="admin-activity__who">{whoLabel(a.by, me)}</span>
+                <span className="admin-activity__who">{a.by || a.kind === 'still-good' ? whoLabel(a.by, me) : NO_ACCOUNT}</span>
                 {a.onMap
                   ? <a className="admin-link admin-small" href={findPath(a.pinId)}>open</a>
                   : <span className="admin-muted admin-small">{a.kind === 'deleted' ? 'gone' : 'hidden'}</span>}
@@ -319,7 +319,7 @@ export default class AdminPage extends Component {
             <div className="admin-stale" key={s.pinId}>
               <div className="admin-stale__top">
                 <span className="admin-stale__kind">{s.fruitType}</span>
-                <span className="admin-muted admin-small">last sign of life {shortDate(s.lastSign)} · added by {s.addedBy}</span>
+                <span className="admin-muted admin-small">last sign of life {shortDate(s.lastSign)} · added by {s.addedBy || NO_ACCOUNT}</span>
               </div>
               <div className="admin-actions">
                 <button type="button" className="admin-btn" disabled={!!busy}

@@ -23,6 +23,13 @@ export const RATE_LIMITS = {
     max: 5,
     message: 'too many password reset requests. please try again later.',
   },
+  // Account settings: change password, change email, delete. Each checks the
+  // current password (guesses) and may send an email, so successes count too.
+  account: {
+    windowMs: 15 * MINUTE,
+    max: 10,
+    message: 'too many tries. please try again in a few minutes.',
+  },
   pin: {
     windowMs: MINUTE,
     max: 10,

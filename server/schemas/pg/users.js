@@ -214,3 +214,93 @@ export async function resetPassword(token, newPassword) {
   if (!userName) throw new UserError('Invalid or expired reset link');
   return { userName };
 }
+
+// ── account settings ──
+// Every change asks for the current password again: a phone left signed in
+// (or a copied token) isn't enough to take over or delete an account.
+
+const GONE = 'This account no longer exists';
+
+async function checkCurrentPassword(userName, password) {
+  if (typeof password !== 'string' || !password) throw new UserError('Please enter your current password');
+  const user = await getUser(userName);
+  if (!user) throw new UserError(GONE);
+  if (!user.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
+    throw new UserError("That isn't your current password");
+  }
+  return user;
+}
+
+function safe(user) {
+  const { passwordHash: _, ...rest } = user;
+  return rest;
+}
+
+/** @returns the user (no hash). Any reset link already sent stops working. */
+export async function changePassword(userName, currentPassword, newPassword) {
+  const check = validatePassword(newPassword);
+  if (!check.valid) throw new UserError(check.message);
+  const user = await checkCurrentPassword(userName, currentPassword);
+  const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+  let changed;
+  try {
+    changed = await withTransaction(async (client) => {
+      const { rowCount } = await client.query('update users set password_hash = $2 where user_name = $1', [user.userName, passwordHash]);
+      await client.query('delete from password_resets where user_name = $1', [user.userName]);
+      return rowCount > 0;
+    });
+  } catch (err) {
+    console.error('Error changing password:', err.message);
+    throw new UsersQueryError('Failed to save user', err);
+  }
+  if (!changed) throw new UserError(GONE);
+  return safe(user);
+}
+
+/** @returns {{ user, oldEmail }} Reset links sent to the old address stop working. */
+export async function changeEmail(userName, password, newEmail) {
+  const email = typeof newEmail === 'string' ? newEmail.trim().toLowerCase() : newEmail;
+  const check = validateEmail(email);
+  if (!check.valid) throw new UserError(check.message);
+  const user = await checkCurrentPassword(userName, password);
+  if (email === user.email) throw new UserError('That is already your email');
+  let changed;
+  try {
+    changed = await withTransaction(async (client) => {
+      const { rowCount } = await client.query('update users set email = $2 where user_name = $1', [user.userName, email]);
+      await client.query('delete from password_resets where user_name = $1', [user.userName]);
+      return rowCount > 0;
+    });
+  } catch (err) {
+    const message = duplicateMessage(err);
+    if (message) throw new UserError(message);
+    console.error('Error changing email:', err.message);
+    throw new UsersQueryError('Failed to save user', err);
+  }
+  if (!changed) throw new UserError(GONE);
+  return { user: { ...safe(user), email }, oldEmail: user.email };
+}
+
+/**
+ * Deletes the account for good. Its finds stay on the map with no name
+ * (submitted_by null, 004_delete_account.sql); the history and handled reports
+ * lose the name too, and reset links go (foreign keys). An admin account can't
+ * be deleted this way: it could leave nobody in the command center.
+ * @returns the user as it was (no hash)
+ */
+export async function deleteAccount(userName, password) {
+  const user = await checkCurrentPassword(userName, password);
+  if (user.isAdmin) throw new UserError("An admin account can't be deleted from here");
+  try {
+    await withTransaction(async (client) => {
+      // Locked first, so a find being added at the same moment can't slip in between.
+      await client.query('select 1 from users where user_name = $1 for update', [user.userName]);
+      await client.query('update pins set submitted_by = null where submitted_by = $1', [user.userName]);
+      await client.query('delete from users where user_name = $1', [user.userName]);
+    });
+  } catch (err) {
+    console.error('Error deleting account:', err.message);
+    throw new UsersQueryError('Failed to delete the account', err);
+  }
+  return safe(user);
+}

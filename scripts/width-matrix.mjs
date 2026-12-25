@@ -553,6 +553,26 @@ async function runSize(browser, size) {
       if (await tap(page, w, '#bar-tab-almanac')) await checkAlmanac(page, size, w, 'almanac-signed-in');
     }
 
+    // Account settings: opened the way this layout offers it, each form on screen.
+    const wa = `${tag} account settings`;
+    if (size.name === 'jelly') await tap(page, wa, '.mobile-fab');
+    else if (size.width <= 768 && !(await page.$('.guest-bar-links-row'))) await tap(page, wa, '.auth-bar .bar-handle');
+    if (await tap(page, wa, size.width > 360 && size.width <= 768 ? '.guest-bar-links-row >> text=account' : '.account-entry button')) {
+      for (const view of ['menu', 'change password', 'change email', 'delete your account']) {
+        if (view !== 'menu') await tap(page, wa, `.account-row >> text=${view}`);
+        const last = view === 'menu' ? '.add-find-actions .add-find-outline' : '.account-form button[type="submit"]';
+        const cm = await measure(page, ['.account-card', last]);
+        inside(`${wa}, ${view}`, 'card', cm.boxes['.account-card'], cm);
+        inside(`${wa}, ${view}`, 'last button', cm.boxes[last], cm);
+        check(`${wa}, ${view}`, await tappable(page, last), 'the last button is cut off or covered');
+        noOverflow(`${wa}, ${view}`, cm);
+        await shot(page, size, `account-${view.split(' ')[0]}${view.endsWith('email') ? '-email' : ''}`);
+        if (view !== 'menu') await tap(page, wa, '.account-form .add-find-outline');
+      }
+      await tap(page, wa, '.account-card .add-find-actions .add-find-outline');
+      check(wa, !(await page.$('.account-card')), 'close left it open');
+    }
+
     // Enough kinds in view for the filter's search box.
     await page.evaluate(async (home) => {
       const kinds = ['feijoa', 'pomegranate', 'orange', 'avocado', 'walnut', 'mint'];

@@ -10,6 +10,7 @@ import { settledShelfEntry, shelfHeadText, shelfReachText } from './utils/season
 import { fetchWithRetry } from './utils/network.js';
 import AuthForm from './components/AuthForm.jsx';
 import AddFind from './components/AddFind.jsx';
+import AccountSettings from './components/AccountSettings.jsx';
 import KindFilter from './components/KindFilter.jsx';
 import InstallLink from './components/InstallLink.jsx';
 import { ALL_KINDS, kindShelfText, passesFilter } from './utils/kindFilter.js';
@@ -47,6 +48,8 @@ export default class Sidebar extends React.Component {
             // Add a find / edit a find (components/AddFind.jsx):
             // null | { mode: 'add' } | { mode: 'edit', pin }
             addFind: null,
+            // Account settings (components/AccountSettings.jsx) are open
+            accountOpen: false,
             // A short line after a save or delete ("added to the map"), then it fades.
             notice: '',
             
@@ -361,7 +364,7 @@ export default class Sidebar extends React.Component {
     handleEditFindRequest = (e) => {
         const pin = e && e.detail && e.detail.pin;
         if (!pin || !this.state.authenticated) return;
-        this.setState({ addFind: { mode: 'edit', pin }, filterOpen: false, isMobileBarOpen: false, isCollapsed: this.state.isTinyScreen || this.state.isCollapsed });
+        this.setState({ addFind: { mode: 'edit', pin }, filterOpen: false, accountOpen: false, isMobileBarOpen: false, isCollapsed: this.state.isTinyScreen || this.state.isCollapsed });
     };
 
     // Add a find: signed out, it opens sign-in first (and resumes after); signed in,
@@ -374,7 +377,7 @@ export default class Sidebar extends React.Component {
         }
         if (this.state.addFind) return;
         if (this.props.onSidebarOpen) this.props.onSidebarOpen(); // closes any open popup
-        this.setState({ addFind: { mode: 'add' }, filterOpen: false, isMobileBarOpen: false, isCollapsed: this.state.isTinyScreen || this.state.isCollapsed });
+        this.setState({ addFind: { mode: 'add' }, filterOpen: false, accountOpen: false, isMobileBarOpen: false, isCollapsed: this.state.isTinyScreen || this.state.isCollapsed });
     };
 
     handleInputChange = (field, value) => {
@@ -384,6 +387,22 @@ export default class Sidebar extends React.Component {
     closeAddFind = (notice) => {
         this.setState({ addFind: null });
         if (notice) this.showNotice(notice);
+    };
+
+    openAccount = () => {
+        if (this.props.onSidebarOpen) this.props.onSidebarOpen(); // closes any open popup
+        this.setState({ accountOpen: true, isMobileBarOpen: false, isCollapsed: this.state.isTinyScreen || this.state.isCollapsed });
+    };
+
+    closeAccount = (notice) => {
+        this.setState({ accountOpen: false });
+        if (notice) this.showNotice(notice);
+    };
+
+    // The account is gone (AccountSettings): sign out here too, then say so.
+    handleAccountDeleted = () => {
+        this.handleLogout();
+        this.showNotice('your account is deleted');
     };
 
     handleNoticeEvent = (e) => {
@@ -428,6 +447,7 @@ export default class Sidebar extends React.Component {
             authenticated: false,
             adminCounts: null,
             addFind: null,
+            accountOpen: false,
             isMobileBarOpen: false,
             myPinsActive: false,
             selectedFruitFilter: ALL_KINDS,
@@ -661,7 +681,7 @@ export default class Sidebar extends React.Component {
     };
 
     collapse = () => {
-        this.setState({ isCollapsed: true, isMobileBarOpen: false, shelfFolded: true, filterOpen: false });
+        this.setState({ isCollapsed: true, isMobileBarOpen: false, shelfFolded: true, filterOpen: false, accountOpen: false });
     };
 
     handleNearestGoodBet = () => {
@@ -978,6 +998,8 @@ export default class Sidebar extends React.Component {
                         <p className="guest-bar-links-row">
                             {currentUser && <span className="bar-signed-in">signed in as {currentUser.userName}</span>}
                             <span aria-hidden="true"> · </span>
+                            <button type="button" className="secondary-link" onClick={this.openAccount}>account</button>
+                            <span aria-hidden="true"> · </span>
                             <button type="button" className="secondary-link" onClick={this.handleLogout}>sign out</button>
                         </p>
                         <InstallLink />
@@ -1273,9 +1295,9 @@ export default class Sidebar extends React.Component {
         };
     }
 
-    // Rendered by every layout: the add/edit flow and the fruit filter (while open), the notice line.
+    // Rendered by every layout: the add/edit flow, account settings and the fruit filter (while open), the notice line.
     renderAddFruitPopup() {
-        const { addFind, notice, filterOpen, kindsInView, kindsFurther, selectedFruitFilter } = this.state;
+        const { addFind, accountOpen, notice, filterOpen, kindsInView, kindsFurther, selectedFruitFilter } = this.state;
         return (
             <>
                 {addFind && (
@@ -1288,6 +1310,7 @@ export default class Sidebar extends React.Component {
                         onClose={this.closeAddFind}
                     />
                 )}
+                {accountOpen && !addFind && <AccountSettings onClose={this.closeAccount} onDeleted={this.handleAccountDeleted} />}
                 {filterOpen && (
                     <KindFilter
                         kinds={kindsInView}
@@ -1401,9 +1424,14 @@ export default class Sidebar extends React.Component {
 
                     {authenticated && <InstallLink />}
                     {authenticated ? (
+                        <>
                         <button type="button" className="mobile-panel-btn mobile-panel-logout-btn" onClick={this.handleLogout}>
                             logout
                         </button>
+                        <p className="account-entry">
+                            <button type="button" className="secondary-link" onClick={this.openAccount}>account settings</button>
+                        </p>
+                        </>
                     ) : !guestAddAttempted && (
                         <>
                         <p className="toggle-auth" style={{marginTop: '8px', marginBottom: '2px'}}>
@@ -1616,6 +1644,9 @@ export default class Sidebar extends React.Component {
                             className="btn logout-btn"
                             onClick={this.handleLogout}
                         >logout</button>
+                        <p className="account-entry">
+                            <button type="button" className="secondary-link" onClick={this.openAccount}>account settings</button>
+                        </p>
                     </div>
                 </>
             )}

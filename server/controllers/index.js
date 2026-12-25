@@ -5,6 +5,9 @@ import {
   getCurrentUser,
   forgotPassword,
   resetPassword,
+  changePassword,
+  changeEmail,
+  deleteAccount,
 } from './auth.js';
 import {
   createPin,
@@ -36,6 +39,9 @@ export default {
   getCurrentUser,
   forgotPassword,
   resetPassword,
+  changePassword,
+  changeEmail,
+  deleteAccount,
   createPin,
   confirmPin,
   getIpLocation,

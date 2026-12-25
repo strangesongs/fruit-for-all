@@ -78,6 +78,7 @@ async function waitForServer() {
 async function cleanUp() {
   // History rows outlive their finds by design, so they're removed by id.
   await db.query('delete from pin_events where pin_id = any($1::uuid[])', [createdPins]).catch(() => {});
+  await db.query('delete from pins where pin_id = any($1::uuid[])', [createdPins]).catch(() => {});
   await db.query('delete from pins where submitted_by in ($1, $2)', [alice, bob]).catch(() => {});
   await db.query('delete from users where user_name in ($1, $2)', [alice, bob]).catch(() => {});
 }
@@ -187,6 +188,26 @@ try {
   assert.deepEqual(left.rows[0], { c: 0, r: 0 });
   const history = await db.query('select kind from pin_events where pin_id = $1 order by id', [id]);
   assert.deepEqual(history.rows.map((r) => r.kind), ['added', 'edited', 'report-handled', 'hidden', 'restored', 'still-there', 'deleted']);
+
+  // Account settings (bob: one find, then everything about the account changes)
+  const bobFind = (await expect('second person adds a find', call('POST', '/api/pins', { token: bobToken, body: { coordinates: LA, fruitType: 'fig' } }), 200)).json.pin.pinId;
+  createdPins.push(bobFind);
+  const PW2 = 'Smoke-test-pw2!';
+  await expect('change password, wrong current one → 400', call('POST', '/api/auth/change-password', { token: bobToken, body: { currentPassword: 'nope', newPassword: PW2 } }), 400);
+  await expect('change password', call('POST', '/api/auth/change-password', { token: bobToken, body: { currentPassword: PW, newPassword: PW2 } }), 200);
+  await expect('old password → 401', call('POST', '/api/auth/login', { body: { userName: bob, password: PW } }), 401);
+  await expect('new password', call('POST', '/api/auth/login', { body: { userName: bob, password: PW2 } }), 200);
+  await expect("someone else's email → 400", call('POST', '/api/auth/change-email', { token: bobToken, body: { password: PW2, email: `${alice}@example.com` } }), 400);
+  const moved = await expect('change email', call('POST', '/api/auth/change-email', { token: bobToken, body: { password: PW2, email: `New-${bob}@example.com` } }), 200);
+  assert.equal(moved.json.user.email, `new-${bob}@example.com`);
+  await expect('delete account, signed out → 401', call('POST', '/api/auth/delete-account', { body: { password: PW2 } }), 401);
+  await expect("an admin account can't be deleted → 400", call('POST', '/api/auth/delete-account', { token: adminToken, body: { password: PW } }), 400);
+  await expect('delete account', call('POST', '/api/auth/delete-account', { token: bobToken, body: { password: PW2 } }), 200);
+  await expect('deleted account cannot sign in → 401', call('POST', '/api/auth/login', { body: { userName: bob, password: PW2 } }), 401);
+  await expect('its find stays on the map', call('GET', `/api/pins/${bobFind}`), 200);
+  const nameless = await db.query('select submitted_by from pins where pin_id = $1', [bobFind]);
+  assert.equal(nameless.rows[0].submitted_by, null, 'with no name');
+  await expect('a deleted account adding a find → 401', call('POST', '/api/pins', { token: bobToken, body: { coordinates: LA, fruitType: 'fig' } }), 401);
 
   console.log('[smoke] all good');
 } catch (err) {

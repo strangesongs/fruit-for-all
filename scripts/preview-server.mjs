@@ -21,7 +21,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { FRUIT_LIST } from '../client/utils/fruitList.js';
 import { withinNudge, NUDGE_LIMIT_M } from '../client/utils/findPlacement.js';
-import { validatePinInput, validatePinUpdate } from '../server/schemas/validation.js';
+import { validateEmail, validatePassword, validatePinInput, validatePinUpdate } from '../server/schemas/validation.js';
 import { containsProfanity } from '../server/utils/profanity.js';
 import { zoneAt } from '../server/schemas/zone.js';
 import { placeNameAt } from '../server/utils/placeNames.js';
@@ -145,16 +145,52 @@ function signIn(req, res) {
     return res.status(400).json({ success: false, message: 'Username and password are required' });
   }
   const name = userName.trim();
-  const user = { userName: name, isAdmin: /^admin/i.test(name) };
+  const user = { userName: name, isAdmin: /^admin/i.test(name), password, email: `${name.toLowerCase()}@preview.local` };
   const token = makeToken(name);
   users.set(token, user);
   console.log(`[preview] signed in as ${name}${user.isAdmin ? ' (admin)' : ''}`);
-  return res.json({ success: true, token, user: { userName: name, email: `${name}@preview.local`, isAdmin: user.isAdmin } });
+  return res.json({ success: true, token, user: { userName: name, email: user.email, isAdmin: user.isAdmin } });
 }
 app.post('/api/auth/login', signIn);
 app.post('/api/auth/register', signIn);
 app.post('/api/auth/forgot-password', (req, res) => res.json({ success: true, message: 'preview: no email sent' }));
 app.post('/api/auth/reset-password', (req, res) => res.status(400).json({ success: false, message: 'Not available in preview' }));
+
+// Account settings: the password you signed in with is the current one.
+app.get('/api/auth/me', (req, res) => {
+  const user = userFor(req);
+  if (!user) return res.status(401).json({ success: false, message: 'Sign in again' });
+  return res.json({ success: true, user: { userName: user.userName, email: user.email } });
+});
+function accountChange(field, change) {
+  return (req, res) => {
+    const user = userFor(req);
+    if (!user) return res.status(401).json({ success: false, message: 'Sign in again' });
+    const problem = req.body[field] !== user.password ? "That isn't your current password" : change(req, user);
+    if (typeof problem === 'string') return res.status(400).json({ success: false, message: problem });
+    return res.json({ success: true, ...problem });
+  };
+}
+app.post('/api/auth/change-password', accountChange('currentPassword', (req, user) => {
+  const check = validatePassword(req.body.newPassword);
+  if (!check.valid) return check.message;
+  user.password = req.body.newPassword;
+  return {};
+}));
+app.post('/api/auth/change-email', accountChange('password', (req, user) => {
+  const check = validateEmail(req.body.email);
+  if (!check.valid) return check.message;
+  user.email = req.body.email.trim().toLowerCase();
+  return { token: req.headers.authorization.slice(7), user: { userName: user.userName, email: user.email, isAdmin: user.isAdmin } };
+}));
+app.post('/api/auth/delete-account', accountChange('password', (req, user) => {
+  if (user.isAdmin) return "An admin account can't be deleted from here";
+  for (const p of pins.values()) if (p.submittedBy === user.userName) p.submittedBy = null;
+  for (const e of events) if (e.by === user.userName) e.by = null;
+  for (const [token, u] of users) if (u.userName === user.userName) users.delete(token);
+  console.log(`[preview] deleted the account ${user.userName}`);
+  return {};
+}));
 
 app.get('/api/pins/public', (req, res) => res.json({ success: true, pins: listPins(req.query).map(strip), cursor: null, hasMore: false }));
 app.get('/api/pins', (req, res) => {

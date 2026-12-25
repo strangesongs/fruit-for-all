@@ -13,7 +13,7 @@ If pin list endpoints cannot reach the database, the API responds with **503** a
 - **Transport:** Deploy behind HTTPS in production (e.g. Railway with TLS). The app assumes same-origin API calls in production (`API_BASE` is `''` when `NODE_ENV=production` in the client build).
 - **CORS:** In production, the server only sets `Access-Control-Allow-Origin` for origins listed in `ALLOWED_ORIGINS`. Configure this to your real site origin(s).
 - **CSP:** Helmet sets a strict Content-Security-Policy. Map tiles and fonts require specific allowlist entries; see [`server.js`](../server.js).
-- **Auth:** Passwords are hashed with bcrypt. Sessions use **stateless JWTs** (default expiry 7 days). A strong, unique **`JWT_SECRET`** is required in production; the app exits on startup if it is missing.
+- **Auth:** Passwords are hashed with bcrypt. Sessions use **stateless JWTs** (default expiry 7 days). A strong, unique **`JWT_SECRET`** is required in production; the app exits on startup if it is missing. Changing a password or email, or deleting an account, asks for the current password again; other devices stay signed in until their token runs out.
 - **Rate limits:** `express-rate-limit` protects auth, pin write, and public read endpoints. For **multiple app replicas**, set **`REDIS_URL`** so limits are distributed (see [README](../README.md)).
 - **Usernames on map:** Public and guest-facing responses omit `submittedBy` on pins.
 
