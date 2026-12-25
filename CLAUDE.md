@@ -134,7 +134,7 @@ Rules:
 - Chrome, Edge and Samsung on Android: the link opens the browser's own question (`beforeinstallprompt`, caught early by `watchInstallOffer` in index.js, phones only). iPhone and Firefox on Android can't be asked, so the menu steps unfold under the link. No link in browsers inside other apps, or in the installed app.
 
 - **The app on an iPhone** (`html.ios-app`, set in index.js): iOS 26 blurs the top of the page unless a solid fixed bar spans it, so `.top-edge` (sidebar.css) is a slim paper edge and `.map-area` starts below it. Don't make it transparent, narrower, or under 10px, and don't add `apple-mobile-web-app-status-bar-style: black-translucent`. The rules are WebKit's: github.com/rexdotsh/ios-pwa-top-blur.
-- The installed name is the manifest's `short_name` (and `apple-mobile-web-app-title`); an installed app keeps the name it was added with.
+- The installed name is the manifest's `short_name` (and `apple-mobile-web-app-title`); an installed app keeps the name it was added with. The service worker never saves the manifest, and the build puts its hash in the link (`/manifest.json?v=…`), so returning phones get a new name at once.
 - When nothing says where the person is (`/api/locate` had no answer, no permission), the shelf says so and offers "use my location" or "search this area" (`lost` in `ffa:shelf`).
 
 ## The admin command center (Oct 2026, in progress)

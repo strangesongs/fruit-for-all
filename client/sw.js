@@ -1,9 +1,9 @@
 // Bump when the precache list or caching strategy changes. Since v3 every .js/.css
 // file is content-hashed (see scripts/build-html.mjs), so cache-first is safe: a new
 // deploy ships new file names, and index.html is fetched network-first.
-const CACHE_VERSION = 'ffa-static-v5'; // v5: the app's own files are precached, so it opens offline after one visit
+const CACHE_VERSION = 'ffa-static-v6'; // v6: the manifest is no longer saved, so a new app name or icon shows at once
 const STATIC_CACHE = `static-${CACHE_VERSION}`;
-const APP_SHELL = ['/', '/index.html', '/manifest.json', '/favicon.svg', '/loquat-48.png', '/loquat-192.png', '/loquat-512.png'];
+const APP_SHELL = ['/', '/index.html', '/favicon.svg', '/loquat-48.png', '/loquat-192.png', '/loquat-512.png'];
 
 // The app's hashed .js/.css files: scripts/build-html.mjs fills this in, so the saved page
 // and the files it asks for always come from the same build.
