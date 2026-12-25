@@ -28,6 +28,8 @@
 //   - finds that can't load (no connection, then our server down; signed out and in): the
 //     note is on screen, clear of locate-me and the bar, nothing claims the area is
 //     empty, and "try again" brings the finds back,
+//   - finds saved from an earlier visit: shown and marked when finds can't load, a removed
+//     one goes once finds load again, and signing out leaves none on the device,
 //   - /admin: every section and no error on desktop, the one-line note on phones.
 //
 // Needs Chromium for Playwright (CI: `npx playwright install --with-deps chromium`).
@@ -328,6 +330,91 @@ async function checkTrouble(browser, size, user) {
   await context.close();
 }
 
+// Calls the preview API from here, not the page (whose requests may be failing on purpose).
+async function api(method, url, { token, body } = {}) {
+  const res = await fetch(BASE + url, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return res.json();
+}
+
+// The finds from the last visit, when nothing loads: on the map, marked as saved, and gone
+// once finds load again without them. Signing out leaves nothing behind.
+async function checkSaved(browser, size) {
+  const { context, page, errors } = await newPage(browser, size, { permissions: [] });
+  const where = `${size.width}×${size.height} saved finds`;
+  await page.goto(BASE + '/');
+  await firstFindId(page);   // makes sure the sample finds exist
+  const other = await api('POST', '/api/auth/login', { body: { userName: 'neighbor', password: 'preview' } });
+  const spot = { lat: HOME.latitude + 0.003, lng: HOME.longitude };
+  const { pin } = await api('POST', '/api/pins', { token: other.token, body: { coordinates: spot, fruitType: 'quince', notes: 'sample find: removed while you were away' } });
+  await signIn(page, 'widths');
+  await page.waitForFunction((id) => (localStorage.getItem('ffa_saved_finds') || '').includes(id), pin.pinId, { timeout: 10000 }).catch(() => {});
+  const kept = await page.evaluate(() => localStorage.getItem('ffa_saved_finds') || '');
+  check(where, kept.includes(pin.pinId), 'the finds were not saved');
+  check(where, !/neighbor|"ana"|"ben"/.test(kept), 'other people\'s names were saved');
+
+  // The last place looked at, then no connection: the app opens there, on its link too.
+  await page.evaluate(({ lat, lng }) => {
+    localStorage.setItem('ffa_saved_view', JSON.stringify({ lat, lng, zoom: 16 }));
+    Object.keys(localStorage).filter((k) => k.startsWith('ffa_cache_')).forEach((k) => localStorage.removeItem(k));
+  }, spot);
+  const fail = (r) => r.abort('internetdisconnected');
+  await page.route(/\/api\//, fail);
+  await page.reload();
+  const note = '.connection-note';
+  await page.waitForSelector(`${note} button:not([disabled])`, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  const m = await measure(page, [note, ...CONTROLS]);
+  inside(where, 'the note', m.boxes[note], m, { bottomInset: size.width <= 360 ? 0 : m.chrome });
+  for (const c of CONTROLS) {
+    const b = m.boxes[c];
+    if (m.boxes[note] && b && b.shown) check(where, !overlaps(m.boxes[note], b), `the note sits on ${c}`);
+  }
+  noOverflow(where, m);
+  const noteText = await page.$eval(note, (el) => el.innerText).catch(() => '');
+  check(where, /showing finds saved/.test(noteText), `the note doesn't say the finds are saved ("${noteText}")`);
+  check(where, await page.$$eval('.leaflet-marker-icon', (els) => els.length) > 0, 'no saved finds on the map');
+  await shot(page, size, 'saved-finds');
+
+  await page.goto(`${BASE}/find/${pin.pinId}`);
+  await page.waitForSelector('.pin-entry', { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+  const facts = await page.$eval('.entry-facts', (el) => el.innerText).catch(() => '');
+  check(where, /may have changed/.test(facts), 'a saved find\'s card doesn\'t say it is saved');
+  const card = '.leaflet-popup-content-wrapper';
+  const pm = await measure(page, [card]);
+  inside(where, 'a saved find\'s card', pm.boxes[card], pm, { bottomInset: size.width <= 360 ? 0 : pm.chrome });
+  await shot(page, size, 'saved-find');
+
+  // It was removed meanwhile: the next load that works takes it off the map and the device.
+  await api('DELETE', `/api/pins/${pin.pinId}`, { token: other.token });
+  await page.unroute(/\/api\//, fail);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.waitForSelector(note, { state: 'detached', timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  const gone = await page.evaluate((id) => ({
+    kept: (localStorage.getItem('ffa_saved_finds') || '').includes(id),
+    card: !!document.querySelector('.pin-entry'),
+    markers: document.querySelectorAll('.leaflet-marker-icon').length,
+  }), pin.pinId);
+  check(where, !gone.kept && !gone.card, 'a removed find is still shown or saved');
+  check(where, gone.markers > 0, 'no finds once they load again');
+
+  // Signing out with no connection: nothing stays on the device.
+  await page.route(/\/api\//, fail);
+  if (size.name === 'jelly') await tap(page, where, '.mobile-fab');
+  else if (size.width <= 768) await tap(page, where, '.auth-bar .bar-handle');
+  const out = page.getByRole('button', { name: /^(sign out|log ?out)$/i }).first();
+  check(where, await out.click({ timeout: 5000 }).then(() => true, () => false), 'could not sign out');
+  await page.waitForTimeout(500);
+  check(where, await page.evaluate(() => !localStorage.getItem('ffa_saved_finds')), 'finds stay on the device after signing out');
+  errors.length = 0;   // the browser logs every failed request here, as it should
+  await context.close();
+}
+
 async function runSize(browser, size) {
   const tag = `${size.width}×${size.height}`;
 
@@ -534,6 +621,7 @@ async function runSize(browser, size) {
   // 6. No connection, then our server down.
   await checkTrouble(browser, size, null);
   await checkTrouble(browser, size, 'widths');
+  await checkSaved(browser, size);
 
   // 7. The command center.
   {
