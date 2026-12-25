@@ -1,0 +1,57 @@
+/* Offline, slow, or the finds didn't load (components/ConnectionNote.jsx): a dotted-box
+   aside. Desktop: bottom middle of the map. Phones and the Jelly: top left, beside locate-me. */
+.connection-note {
+    position: absolute;
+    z-index: 1000;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 320px;
+    box-sizing: border-box;
+    padding: 10px 14px;
+    background: var(--paper);
+    border: 2.5px dotted var(--text);
+    box-shadow: 3px 3px 0 var(--citron);
+    font-family: var(--font);
+    color: var(--text);
+    text-align: left;
+}
+.connection-note__title { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.2; }
+.connection-note__body { margin: 2px 0 0; font-size: 15px; font-style: italic; line-height: 1.35; }
+.connection-note__retry {
+    margin: 0;
+    padding: 0;
+    min-height: 40px;
+    background: none;
+    border: none;
+    font-family: var(--font);
+    font-size: 16px;
+    color: var(--fig);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+.connection-note__retry:disabled { color: var(--text-muted); text-decoration: none; cursor: default; }
+
+/* Same width as MOBILE_MAX (utils/breakpoints.js) */
+@media (max-width: 768px) {
+    .connection-note {
+        top: 12px;
+        bottom: auto;
+        left: 12px;
+        transform: none;
+        max-width: min(300px, calc(100vw - 88px)); /* clear of locate-me */
+    }
+    /* An open find, or locate-me's own message, needs the room; the note comes back after. */
+    .map-area:has(.leaflet-popup-pane .leaflet-popup) .connection-note,
+    .map-area:has(.locate-me-msg) .connection-note { display: none; }
+    /* "search this area" sits in the same place, and can't search without a connection */
+    .map-area:has(.connection-note) .search-area-stamp { display: none; }
+}
+
+@media (max-width: 360px) {
+    .connection-note { left: 8px; padding: 7px 10px; max-width: calc(100vw - 80px); }
+    .connection-note__title { font-size: 16px; }
+    .connection-note__body { font-size: 14px; }
+}

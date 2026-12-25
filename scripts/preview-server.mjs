@@ -24,6 +24,7 @@ import { withinNudge, NUDGE_LIMIT_M } from '../client/utils/findPlacement.js';
 import { validateEmail, validatePassword, validatePinInput, validatePinUpdate } from '../server/schemas/validation.js';
 import { containsProfanity } from '../server/utils/profanity.js';
 import { zoneAt } from '../server/schemas/zone.js';
+import { placeNameAt } from '../server/utils/placeNames.js';
 import { isPinId, validateReport, reportReasonLabel } from '../client/utils/findLinks.js';
 import { findPageHtml } from '../server/utils/findPage.js';
 
@@ -136,6 +137,7 @@ app.use((req, res, next) => {
 app.get('/health', (req, res) => res.json({ ok: true, preview: true }));
 // Network guess: LA (the map then asks for precise location when you add a find).
 app.get('/api/locate', (req, res) => res.json({ lat: 34.0614, lng: -118.294, city: 'los angeles (preview)' }));
+app.get('/api/place', (req, res) => res.json({ success: true, name: placeNameAt(Number(req.query.lat), Number(req.query.lng)) }));
 
 function signIn(req, res) {
   const { userName, password } = req.body || {};

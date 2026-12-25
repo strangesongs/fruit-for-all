@@ -113,7 +113,7 @@ export function shelfReachText(shelf) {
 /**
  * A searched area, from where the person is: "4 mi east of you", or "about 4 mi east
  * of you" when that's a network guess. '' when we don't know, or they're under a mile away.
- * (There are no place names: that would need reverse geocoding.)
+ * The shelf shows it when the area has no name (anchor.place).
  */
 export function areaFromYou(person, area) {
   if (!person || !area) return '';
@@ -125,13 +125,21 @@ export function areaFromYou(person, area) {
 
 /**
  * The running head's second line.
- * @param {{kind: 'precise'|'approx'|'area'|'none', city?: string|null, fromYou?: string}} anchor
+ * @param {{kind: 'precise'|'approx'|'area'|'none', city?: string|null, place?: string|null, fromYou?: string}} anchor
  * @param {string} monthName  e.g. 'october'
+ * @param {{filtered?: boolean}} [opts]  the fruit filter is on: entries may be out of season
  */
-export function shelfHeadText(anchor, monthName) {
+export function shelfHeadText(anchor, monthName, { filtered = false } = {}) {
   const kind = anchor && anchor.kind;
+  // A searched area: its name, else how far it is from you.
+  const area = kind === 'area' && (anchor.place ? `near ${String(anchor.place).toLowerCase()}` : anchor.fromYou);
+  if (filtered && kind !== 'approx') {
+    if (kind === 'precise') return 'near you';
+    if (kind === 'area') return area || 'in this area';
+    return monthName;
+  }
   if (kind === 'precise') return `in season near you · ${monthName}`;
-  if (kind === 'area') return anchor.fromYou ? `${anchor.fromYou} · ${monthName}` : `in season in this area · ${monthName}`;
+  if (kind === 'area') return area ? `${area} · ${monthName}` : `in season in this area · ${monthName}`;
   if (kind === 'approx') return anchor.city ? `near ${String(anchor.city).toLowerCase()} (approx.)` : 'near you (approx.)';
   return `in season this ${monthName}`;
 }

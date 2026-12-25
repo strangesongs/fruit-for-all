@@ -16,9 +16,22 @@
 //     viewport and above the bottom bar, no map control sits on it, and its × is
 //     the element under a tap,
 //   - signed in, "add a find": the form's card is inside the viewport,
+//   - location not decided yet: locate-me and "add a find" say why first (card on
+//     screen, buttons tappable, the browser not asked until "use my location"), once,
+//   - on an iPhone, a find's directions go to Apple Maps, with Google Maps beside them,
 //   - the Jelly's panel (signed out and in): on screen, or scrollable to its last row,
 //   - phones, the almanac (shelf and signed-in tab): on screen, columns not cut off,
+//   - the fruit filter, signed out and in: the card is on screen, choosing a kind leaves
+//     only its finds and says so, and "every kind" can be had back; signed in, with more
+//     kinds in view than SEARCH_ABOVE, its search finds a kind by another name,
 //   - your own find, "delete": the question's buttons are on the card and tappable,
+//   - finds that can't load (no connection, then our server down; signed out and in): the
+//     note is on screen, clear of locate-me and the bar, nothing claims the area is
+//     empty, and "try again" brings the finds back,
+//   - "add to your home screen", signed out and in: in the phone and Jelly menus only, on
+//     screen (iPhone: the steps unfold; Android: the browser's own question, once),
+//   - finds saved from an earlier visit: shown and marked when finds can't load, a removed
+//     one goes once finds load again, and signing out leaves none on the device,
 //   - /admin: every section and no error on desktop, the one-line note on phones.
 //
 // Needs Chromium for Playwright (CI: `npx playwright install --with-deps chromium`).
@@ -47,6 +60,8 @@ export const SIZES = [
   { name: 'phone', width: 393, height: 852, signedOut: '.guest-bar.shelf', signedIn: '.guest-bar.auth-bar' },
   { name: 'desktop', width: 1280, height: 800, signedOut: '.sidebar', signedIn: '.sidebar.sidebar--authenticated' },
 ];
+
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1';
 
 // A blank 1×1 PNG for every map tile: no network, nothing to wait for, no load errors.
 const BLANK_PNG = Buffer.from(
@@ -78,7 +93,7 @@ function startPreview() {
   });
 }
 
-async function newPage(browser, size) {
+async function newPage(browser, size, options = {}) {
   const phone = size.width <= 768;
   const context = await browser.newContext({
     viewport: { width: size.width, height: size.height },
@@ -88,6 +103,7 @@ async function newPage(browser, size) {
     hasTouch: phone,
     deviceScaleFactor: 1,
     serviceWorkers: 'block',   // the preview server has none (it answers /sw.js with 404)
+    ...options,
   });
   const page = await context.newPage();
   const errors = [];
@@ -228,6 +244,224 @@ async function checkAlmanac(page, size, where, step) {
   await shot(page, size, step);
 }
 
+// Opens the fruit filter the way this layout does, picks loquat, then undoes it.
+async function checkFilter(page, size, where, { signedIn }) {
+  const open = '[data-filter-open]';
+  if (size.name === 'jelly') {
+    if (!(await tap(page, where, signedIn ? '.mobile-fab' : '.shelf-strip .shelf-head__name'))) return;
+  } else if (signedIn && size.width <= 768 && !(await page.$(open))) {
+    await tap(page, where, '.auth-bar .bar-handle');
+  }
+  if (!(await tap(page, where, open))) return;
+  const m = await measure(page, ['.kind-filter .add-find-card']);
+  inside(where, 'filter card', m.boxes['.kind-filter .add-find-card'], m);
+  noOverflow(where, m);
+  const step = signedIn ? 'filter-signed-in' : 'filter';
+  await shot(page, size, step);
+
+  const pick = '.kind-filter-option:has(.add-find-option__name:text-is("loquat"))';
+  if (signedIn) {
+    const typed = await page.fill('.kind-filter .add-find-search__input', 'pineapple guava', { timeout: 5000 }).then(() => true, () => false);
+    check(where, typed, 'no search box with many kinds in view');
+    await page.waitForTimeout(200);
+    const names = await page.$$eval('.kind-filter .add-find-option__name', (els) => els.map((e) => e.textContent));
+    check(where, names.join() === 'feijoa', `"pineapple guava" should find feijoa, got ${names.join() || 'nothing'}`);
+    if (typed) await page.fill('.kind-filter .add-find-search__input', 'loquat');
+  }
+  if (!(await tap(page, where, pick))) return;
+  check(where, !(await page.$('.kind-filter')), 'the filter stays open after choosing');
+  const said = signedIn
+    ? { jelly: '.filter-chip', desktop: '.filter-open' }[size.name] || '.auth-bar .bar-sub'
+    : size.name === 'desktop' ? '.filter-open' : '.shelf-only';
+  const text = await page.textContent(said, { timeout: 5000 }).catch(() => '');
+  check(where, /only loquat/.test(text), `expected "only loquat" in ${said}, got "${text}"`);
+  const f = await measure(page, [said]);
+  inside(where, 'the "only loquat" line', f.boxes[said], f);
+  noOverflow(where, f);
+  if (!signedIn && size.width <= 768) {
+    const name = size.name === 'jelly' ? '.shelf-strip__name' : '.shelf-entry__name';
+    const shelf = await page.$$eval(name, (els) => els.map((e) => e.textContent));
+    check(where, shelf.length > 0 && shelf.every((t) => /loquat/.test(t)), `the shelf should show only loquat, got ${shelf.join() || 'nothing'}`);
+  }
+  await shot(page, size, `${step}-on`);
+
+  if (signedIn && size.width <= 768 && size.name !== 'jelly') await tap(page, where, '.auth-bar .bar-handle');
+  await tap(page, where, !signedIn && size.width <= 768 ? '.shelf-only .shelf-head__link' : '.filter-open__clear');
+  const left = await page.evaluate(() => /only loquat/.test(document.body.innerText));
+  check(where, !left, '"show every kind" left the filter on');
+  if (signedIn && size.width <= 768 && size.name !== 'jelly') await tap(page, where, '.auth-bar .bar-handle');
+}
+
+// Finds that can't load: say so, never "nothing here", and recover on "try again".
+async function checkTrouble(browser, size, user) {
+  const { context, page, errors } = await newPage(browser, size);
+  const where = `${size.width}×${size.height} finds can't load, ${user ? 'signed in' : 'signed out'}`;
+  await page.goto(BASE + '/');
+  if (user) await signIn(page, user);
+  await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('ffa_cache_')).forEach((k) => localStorage.removeItem(k)));
+  const pinsUrl = /\/api\/(pins|locate)/;
+  const fail = user
+    ? (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{"success":false}' })
+    : (r) => r.abort('internetdisconnected');
+  await page.route(pinsUrl, fail);
+  await page.reload();
+  const note = '.connection-note';
+  await page.waitForSelector(`${note} button:not([disabled])`, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  const m = await measure(page, [note, ...CONTROLS]);
+  inside(where, 'the note', m.boxes[note], m, { bottomInset: size.width <= 360 ? 0 : m.chrome });
+  for (const c of CONTROLS) {
+    const b = m.boxes[c];
+    if (m.boxes[note] && b && b.shown) check(where, !overlaps(m.boxes[note], b), `the note sits on ${c}`);
+  }
+  noOverflow(where, m);
+  const text = await page.evaluate(() => document.body.innerText);
+  check(where, !/nothing (in season )?logged|no pins yet/.test(text), 'claims there is nothing here');
+  check(where, (user ? /our end/ : /your connection/).test(text), 'the note gives the wrong reason');
+  await shot(page, size, user ? 'server-down' : 'no-connection');
+
+  await page.unroute(pinsUrl, fail);
+  check(where, await tappable(page, `${note} button`), '"try again" is covered');
+  if (await tap(page, where, `${note} button`)) {
+    await page.waitForSelector(note, { state: 'detached', timeout: 8000 }).catch(() => {});
+    check(where, !(await page.$(note)), 'the note stays after the finds load');
+    const pins = await page.$$eval('.leaflet-marker-icon', (els) => els.length);
+    check(where, pins > 0, 'no finds after "try again"');
+  }
+  errors.length = 0;   // the browser logs every failed request here, as it should
+  await context.close();
+}
+
+// "add to your home screen": on an iPhone the steps unfold; elsewhere the browser asks
+// (faked here, headless Chromium never offers). Never on the map, nor on desktop.
+async function checkInstallLink(browser, size, { iphone, user }) {
+  const phone = size.width <= 768;
+  const { context, page, errors } = await newPage(browser, size, phone && iphone ? { userAgent: IPHONE_UA } : {});
+  const where = `${size.width}×${size.height} home screen link, ${iphone ? 'iphone' : 'android'}, ${user ? 'signed in' : 'signed out'}`;
+  const link = '.install-link';
+  await page.goto(BASE + '/');
+  if (user) await signIn(page, user);
+  await page.waitForTimeout(1500);
+  if (!iphone) {
+    const held = await page.evaluate(() => {
+      const e = new Event('beforeinstallprompt', { cancelable: true });
+      e.prompt = async () => { window.__prompted = (window.__prompted || 0) + 1; };
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+    check(where, held === phone, phone ? 'the browser\'s banner is not held back' : 'takes over the browser\'s own offer on desktop');
+  }
+  check(where, !(await page.$(link)), 'shows before a menu is opened');
+  if (phone) {
+    if (size.name === 'jelly') {
+      await tap(page, where, user ? '.mobile-fab' : '.shelf-strip .shelf-head__name');
+      if (!user) await tap(page, where, '.mobile-panel >> text=what is fruit for all?');
+    } else await tap(page, where, user ? '.auth-bar .bar-handle' : '.shelf-foot >> text=what is this?');
+    await page.locator(link).scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
+    check(where, await tappable(page, link), 'the link is missing or covered');
+    const step = `home-screen-${iphone ? 'iphone' : 'android'}${user ? '-signed-in' : ''}`;
+    await shot(page, size, step);
+    if (await tap(page, where, link)) {
+      if (iphone) {
+        const m = await measure(page, ['.install-steps']);
+        inside(where, 'the steps', m.boxes['.install-steps'], m);
+        noOverflow(where, m);
+        await shot(page, size, `${step}-steps`);
+      } else {
+        check(where, await page.evaluate(() => window.__prompted) === 1, 'the link should ask the browser once');
+        check(where, !(await page.$(link)), 'the link stays with nothing left to ask');
+      }
+    }
+  }
+  noErrors(where, errors);
+  await context.close();
+}
+
+// Calls the preview API from here, not the page (whose requests may be failing on purpose).
+async function api(method, url, { token, body } = {}) {
+  const res = await fetch(BASE + url, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return res.json();
+}
+
+// The finds from the last visit, when nothing loads: on the map, marked as saved, and gone
+// once finds load again without them. Signing out leaves nothing behind.
+async function checkSaved(browser, size) {
+  const { context, page, errors } = await newPage(browser, size, { permissions: [] });
+  const where = `${size.width}×${size.height} saved finds`;
+  await page.goto(BASE + '/');
+  await firstFindId(page);   // makes sure the sample finds exist
+  const other = await api('POST', '/api/auth/login', { body: { userName: 'neighbor', password: 'preview' } });
+  const spot = { lat: HOME.latitude + 0.003, lng: HOME.longitude };
+  const { pin } = await api('POST', '/api/pins', { token: other.token, body: { coordinates: spot, fruitType: 'quince', notes: 'sample find: removed while you were away' } });
+  await signIn(page, 'widths');
+  await page.waitForFunction((id) => (localStorage.getItem('ffa_saved_finds') || '').includes(id), pin.pinId, { timeout: 10000 }).catch(() => {});
+  const kept = await page.evaluate(() => localStorage.getItem('ffa_saved_finds') || '');
+  check(where, kept.includes(pin.pinId), 'the finds were not saved');
+  check(where, !/neighbor|"ana"|"ben"/.test(kept), 'other people\'s names were saved');
+
+  // The last place looked at, then no connection: the app opens there, on its link too.
+  await page.evaluate(({ lat, lng }) => {
+    localStorage.setItem('ffa_saved_view', JSON.stringify({ lat, lng, zoom: 16 }));
+    Object.keys(localStorage).filter((k) => k.startsWith('ffa_cache_')).forEach((k) => localStorage.removeItem(k));
+  }, spot);
+  const fail = (r) => r.abort('internetdisconnected');
+  await page.route(/\/api\//, fail);
+  await page.reload();
+  const note = '.connection-note';
+  await page.waitForSelector(`${note} button:not([disabled])`, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  const m = await measure(page, [note, ...CONTROLS]);
+  inside(where, 'the note', m.boxes[note], m, { bottomInset: size.width <= 360 ? 0 : m.chrome });
+  for (const c of CONTROLS) {
+    const b = m.boxes[c];
+    if (m.boxes[note] && b && b.shown) check(where, !overlaps(m.boxes[note], b), `the note sits on ${c}`);
+  }
+  noOverflow(where, m);
+  const noteText = await page.$eval(note, (el) => el.innerText).catch(() => '');
+  check(where, /showing finds saved/.test(noteText), `the note doesn't say the finds are saved ("${noteText}")`);
+  check(where, await page.$$eval('.leaflet-marker-icon', (els) => els.length) > 0, 'no saved finds on the map');
+  await shot(page, size, 'saved-finds');
+
+  await page.goto(`${BASE}/find/${pin.pinId}`);
+  await page.waitForSelector('.pin-entry', { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+  const facts = await page.$eval('.entry-facts', (el) => el.innerText).catch(() => '');
+  check(where, /may have changed/.test(facts), 'a saved find\'s card doesn\'t say it is saved');
+  const card = '.leaflet-popup-content-wrapper';
+  const pm = await measure(page, [card]);
+  inside(where, 'a saved find\'s card', pm.boxes[card], pm, { bottomInset: size.width <= 360 ? 0 : pm.chrome });
+  await shot(page, size, 'saved-find');
+
+  // It was removed meanwhile: the next load that works takes it off the map and the device.
+  await api('DELETE', `/api/pins/${pin.pinId}`, { token: other.token });
+  await page.unroute(/\/api\//, fail);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.waitForSelector(note, { state: 'detached', timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  const gone = await page.evaluate((id) => ({
+    kept: (localStorage.getItem('ffa_saved_finds') || '').includes(id),
+    card: !!document.querySelector('.pin-entry'),
+    markers: document.querySelectorAll('.leaflet-marker-icon').length,
+  }), pin.pinId);
+  check(where, !gone.kept && !gone.card, 'a removed find is still shown or saved');
+  check(where, gone.markers > 0, 'no finds once they load again');
+
+  // Signing out with no connection: nothing stays on the device.
+  await page.route(/\/api\//, fail);
+  if (size.name === 'jelly') await tap(page, where, '.mobile-fab');
+  else if (size.width <= 768) await tap(page, where, '.auth-bar .bar-handle');
+  const out = page.getByRole('button', { name: /^(sign out|log ?out)$/i }).first();
+  check(where, await out.click({ timeout: 5000 }).then(() => true, () => false), 'could not sign out');
+  await page.waitForTimeout(500);
+  check(where, await page.evaluate(() => !localStorage.getItem('ffa_saved_finds')), 'finds stay on the device after signing out');
+  errors.length = 0;   // the browser logs every failed request here, as it should
+  await context.close();
+}
+
 async function runSize(browser, size) {
   const tag = `${size.width}×${size.height}`;
 
@@ -243,6 +477,14 @@ async function runSize(browser, size) {
     noOverflow(where, m);
     await shot(page, size, 'landing');
 
+    if (size.name !== 'jelly' && size.width <= 768) {
+      const foot = await page.evaluate(() => {
+        const f = document.querySelector('.shelf-foot');
+        return f && { wide: f.scrollWidth - f.clientWidth, h: f.getBoundingClientRect().height };
+      });
+      check(where, !!foot && foot.wide <= 1 && foot.h < 44, `the shelf's links don't fit on one line (${JSON.stringify(foot)})`);
+    }
+
     if (size.name === 'jelly') {
       const w = `${tag} panel, signed out`;
       if (await tap(page, w, '.shelf-strip .shelf-head__name')) await checkPanel(page, size, w, 'panel');
@@ -250,6 +492,10 @@ async function runSize(browser, size) {
       const w = `${tag} almanac on the shelf`;
       if (await tap(page, w, '.shelf-foot .shelf-head__link >> text=the almanac')) await checkAlmanac(page, size, w, 'almanac');
     }
+
+    await page.goto(BASE + '/');
+    await page.waitForTimeout(1500);
+    await checkFilter(page, size, `${tag} filter, signed out`, { signedIn: false });
 
     // 2. A find opened from its link.
     const id = await firstFindId(page);
@@ -327,6 +573,20 @@ async function runSize(browser, size) {
       check(wa, !(await page.$('.account-card')), 'close left it open');
     }
 
+    // Enough kinds in view for the filter's search box.
+    await page.evaluate(async (home) => {
+      const kinds = ['feijoa', 'pomegranate', 'orange', 'avocado', 'walnut', 'mint'];
+      for (const [i, fruitType] of kinds.entries()) {
+        await fetch('/api/pins', { method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('ffa_auth_token')}` },
+          body: JSON.stringify({ coordinates: { lat: home.latitude + 0.0004 * (i - 2), lng: home.longitude - 0.0006 }, fruitType, notes: '' }) });
+      }
+      for (const k of Object.keys(localStorage)) if (k.startsWith('ffa_cache_')) localStorage.removeItem(k);
+    }, HOME);
+    await page.reload();
+    await page.waitForTimeout(1500);
+    await checkFilter(page, size, `${tag} filter, signed in`, { signedIn: true });
+
     const w2 = `${tag} add a find`;
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('ffa:add-find')));
     await page.waitForSelector('.add-find-card', { timeout: 10000 }).catch(() => {});
@@ -368,7 +628,75 @@ async function runSize(browser, size) {
     await context.close();
   }
 
-  // 5. The command center.
+  // 5. Before the browser asks for location: why we want it. Permission is granted
+  // underneath, but reported as "prompt", which is what Safari says on every load.
+  // An iPhone's user agent, for the directions links.
+  {
+    const phone = size.width <= 768;
+    const { context, page, errors } = await newPage(browser, size, phone ? { userAgent: IPHONE_UA } : {});
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'permissions', { value: { query: async () => ({ state: 'prompt' }) } });
+      window.__asked = 0;
+      const real = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
+      navigator.geolocation.getCurrentPosition = (...a) => { window.__asked++; real(...a); };
+    });
+    const asked = () => page.evaluate(() => window.__asked);
+    const why = async (w, card, yes, no, step) => {
+      await page.waitForSelector(yes, { timeout: 5000 }).catch(() => {});
+      const m = await measure(page, [card]);
+      inside(w, 'the "why" card', m.boxes[card], m);
+      noOverflow(w, m);
+      check(w, await asked() === 0, 'the browser was asked before the reason was answered');
+      for (const b of [yes, no]) check(w, await tappable(page, b), `${b} is cut off or covered`);
+      await shot(page, size, step);
+    };
+
+    const w1 = `${tag} location reason`;
+    await page.goto(BASE + '/');
+    await signIn(page, 'widths');
+    await page.waitForSelector(size.signedIn, { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('ffa:add-find')));
+    await why(`${w1}, add a find`, '.add-find-card', '.add-find-primary', '.add-find-outline', 'why-add-find');
+    await tap(page, w1, '.add-find-outline');
+    await tap(page, w1, '.locate-me-btn');
+    await why(`${w1}, locate-me`, '.locate-me-why', '.locate-me-why__yes', '.locate-me-why__no', 'why-locate');
+    await tap(page, w1, '.locate-me-why__no');
+    check(w1, !(await page.$('.locate-me-why')) && await asked() === 0, '"not now" should close the card and ask nothing');
+    await tap(page, w1, '.locate-me-btn');
+    await tap(page, w1, '.locate-me-why__yes');
+    check(w1, !(await page.$('.locate-me-why')) && await asked() === 1, '"use my location" should ask the browser once');
+    await page.waitForTimeout(1500);
+    await tap(page, w1, '.locate-me-btn');
+    check(w1, !(await page.$('.locate-me-why')) && await asked() === 2, 'the reason should not show again once location was shared');
+
+    const w3 = `${tag} directions`;
+    await page.goto(`${BASE}/find/${await firstFindId(page)}`);
+    await page.waitForSelector('.entry-directions', { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(2000);
+    const links = await page.evaluate(() => [...document.querySelectorAll('a.entry-directions, a.entry-link')].map((a) => a.hostname));
+    const want = phone ? 'maps.apple.com,www.google.com' : 'www.google.com';
+    check(w3, links.join() === want, `expected ${want}, got ${links.join() || 'none'}`);
+    const dm = await measure(page, ['.leaflet-popup-content-wrapper']);
+    inside(w3, 'popup card', dm.boxes['.leaflet-popup-content-wrapper'], dm, { bottomInset: size.width <= 360 ? 0 : dm.chrome });
+    noOverflow(w3, dm);
+    await shot(page, size, 'directions');
+    noErrors(w1, errors);
+    await context.close();
+  }
+
+  // 6. No connection, then our server down.
+  await checkTrouble(browser, size, null);
+  await checkTrouble(browser, size, 'widths');
+  await checkSaved(browser, size);
+
+  // 7. The home screen link.
+  for (const user of [null, 'widths']) {
+    await checkInstallLink(browser, size, { iphone: true, user });
+    await checkInstallLink(browser, size, { iphone: false, user });
+  }
+
+  // 8. The command center.
   {
     const { context, page, errors } = await newPage(browser, size);
     const where = `${tag} /admin`;

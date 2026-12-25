@@ -4,10 +4,12 @@ import './stylesheets/sidebar.css';
 import React, { Component, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import Sidebar from './sidebar.jsx';
+import MapBoundary from './components/MapBoundary.jsx';
 import ResetPassword from './ResetPassword.jsx';
 import { RESET_PATH, takeResetToken } from './utils/resetToken.js';
 import { registerServiceWorker } from './registerServiceWorker.js';
 import { MOBILE_QUERY } from './utils/breakpoints.js';
+import { watchInstallOffer } from './utils/install.js';
 import { isAdminPath } from './utils/adminView.js';
 
 const Map = React.lazy(() => import('./map.jsx'));
@@ -122,9 +124,11 @@ class App extends Component {
           onFilterChange={this.handleFilterChange}
           onSidebarOpen={this.handleSidebarOpen}
         />
-        <Suspense fallback={<div className="map-area" aria-busy="true" />}>
-          <Map ref={this.mapRef} onPinOpen={this.handlePinOpen} />
-        </Suspense>
+        <MapBoundary>
+          <Suspense fallback={<div className="map-area" aria-busy="true" />}>
+            <Map ref={this.mapRef} onPinOpen={this.handlePinOpen} />
+          </Suspense>
+        </MapBoundary>
       </div>
     );
   }
@@ -150,6 +154,7 @@ if (window.location.pathname === RESET_PATH) {
   root.render(<App />);
 }
 
+watchInstallOffer(window);
 registerServiceWorker();
 
 

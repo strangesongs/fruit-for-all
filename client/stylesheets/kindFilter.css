@@ -1,0 +1,111 @@
+/* ── The fruit filter (components/KindFilter.jsx) ────────────────────────────────
+   The card, search box and rows are add-a-find's (addFind.css); this is what differs,
+   plus the button each layout opens it with. */
+
+body.ffa-filtering .sidebar,
+body.ffa-filtering .guest-bar,
+body.ffa-filtering .shelf-strip,
+body.ffa-filtering .mobile-fab,
+body.ffa-filtering .mobile-panel,
+body.ffa-filtering .filter-chip,
+body.ffa-adding .filter-chip {
+    display: none !important;
+}
+
+.kind-filter-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: -6px -8px 4px 0;
+}
+.kind-filter-head .add-find-title { margin: 0; }
+.kind-filter-close {
+    flex: 0 0 44px;
+    height: 44px;
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+}
+.kind-filter-count {
+    flex: 0 0 auto;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text-muted);
+}
+.kind-filter-all { border-top: 3px solid var(--text); border-bottom: 1px solid var(--text); }
+/* The one you're on: a fig rule at its edge as well as the weight */
+.kind-filter-option.is-on { box-shadow: inset 4px 0 0 var(--fig); padding-left: 12px; }
+.kind-filter-option:focus-visible,
+.kind-filter-close:focus-visible { outline: 2px solid var(--fig); outline-offset: -2px; }
+
+/* The way in: an ink outline; with a filter on, a fig one that names it, and a × */
+.filter-open {
+    display: flex;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+}
+.filter-open__btn,
+.filter-open__clear {
+    min-height: 40px;
+    margin: 0;
+    background: var(--paper);
+    color: var(--text);
+    border: 1.5px solid var(--text);
+    border-radius: 2px;
+    font-family: var(--font);
+    font-size: 15px;
+    cursor: pointer;
+}
+.filter-open__btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.filter-open__clear { flex: 0 0 40px; padding: 0; border-left: none; font-size: 20px; line-height: 1; }
+.filter-open.is-on .filter-open__btn,
+.filter-open.is-on .filter-open__clear { border-color: var(--fig); color: var(--fig); }
+.filter-open.is-on .filter-open__btn { font-weight: 600; }
+.filter-open__btn:hover,
+.filter-open__clear:hover { background: var(--card-hover); }
+.filter-open__btn:focus-visible,
+.filter-open__clear:focus-visible { outline: 2px solid var(--fig); outline-offset: 2px; }
+.guest-bar-actions-row .filter-open { flex: 1 1 45%; width: auto; }
+
+/* The season shelf with a filter on: said under its head, folded or not */
+.shelf-only {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    margin: 10px 16px 0;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: var(--text-muted);
+}
+.shelf-only strong { color: var(--text); font-weight: 600; }
+.shelf-only .shelf-head__link { min-height: 28px; }
+.shelf--folded .shelf-only { margin-top: 0; padding-bottom: 4px; }
+.shelf-strip .shelf-only { margin: 6px 0 0; font-size: 12px; }
+.shelf-strip.shelf--folded .shelf-only { margin-top: 0; padding-bottom: 0; }
+
+/* Jelly, signed in, panel closed: the only sign that finds are hidden */
+.filter-chip {
+    position: fixed;
+    left: 74px;
+    bottom: calc(27px + env(safe-area-inset-bottom, 0px)); /* clear of the map credit */
+    z-index: 1000;
+    width: auto;
+    max-width: calc(100vw - 90px);
+}
+.filter-chip .filter-open__btn,
+.filter-chip .filter-open__clear { min-height: 36px; font-size: 14px; }

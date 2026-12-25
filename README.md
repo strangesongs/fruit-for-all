@@ -10,7 +10,7 @@ Live at **[fruitforall.app](https://fruitforall.app)** &nbsp;·&nbsp; questions?
 
 - Browse a live map of user-submitted fruit trees
 - Sign up and add fruit near your current location
-- Filter by fruit type
+- Show one kind of fruit at a time
 - Anyone (no account required) can browse the map
 
 ## stack
@@ -113,3 +113,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## license
 
 GPL-3.0 — see [LICENSE](LICENSE). Forks must remain open source.
+
+Place names in `server/data/place-names.csv` are © OpenStreetMap contributors (via Overture Maps), under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
