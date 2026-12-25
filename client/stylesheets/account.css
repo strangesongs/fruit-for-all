@@ -1,5 +1,13 @@
 /* ── Account settings (components/AccountSettings.jsx) ─────────────────────────
-   The add-a-find card (addFind.css), with a short list and plain fields. */
+   The add-a-find card (addFind.css), with a short list and plain fields.
+   Three text sizes at every width: the title, 16px (Vollkorn: names, rows, fields,
+   asides, buttons) and 13px (Hanken Grotesk: labels, hints, the email). */
+
+.account-card .add-find-aside,
+.account-card .add-find-outline,
+.account-card .btn.add-find-primary { font-size: 16px; }
+.account-card .add-find-label,
+.account-card .add-find-error { font-size: 13px; }
 
 .account-form {
     display: flex;
@@ -10,7 +18,8 @@
 }
 .account-who {
     margin: 0;
-    font-size: 18px;
+    font-size: 16px;
+    font-weight: 600;
     line-height: 1.3;
     overflow-wrap: anywhere;
 }
@@ -18,12 +27,12 @@
 .account-hint {
     margin: 0;
     font-family: var(--font-sans);
-    font-size: 14px;
+    font-size: 13px;
     line-height: 1.4;
     color: var(--text-muted);
     overflow-wrap: anywhere;
 }
-.account-hint { margin-top: 4px; font-size: 13px; }
+.account-hint { margin-top: 4px; }
 
 .account-list { list-style: none; margin: 10px 0 0; padding: 0; }
 .account-list li { margin: 0; padding: 0; }
@@ -40,13 +49,13 @@
     border: none;
     border-top: 1px dotted var(--border);
     font-family: var(--font);
-    font-size: 17px;
+    font-size: 16px;
     text-align: left;
     cursor: pointer;
 }
 .account-row:hover { background: var(--card-hover); }
 .account-row:focus-visible { outline: 2px solid var(--fig); outline-offset: -2px; }
-.account-row__chev { font-size: 24px; line-height: 1; color: var(--text-muted); }
+.account-row__chev { font-size: 24px; /* an arrow, not text */ line-height: 1; color: var(--text-muted); }
 
 .account-input {
     display: block;
@@ -67,6 +76,11 @@
 /* The way in, on desktop: under logout */
 .account-entry { margin: 10px 0 0; text-align: center; }
 .account-entry .secondary-link { color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; }
+
+/* The way in, on phones: "signed in as … · account · sign out" is one line, one size */
+.auth-bar .guest-bar-links-row,
+.guest-bar.auth-bar .guest-bar-links-row .secondary-link { font-family: var(--font-sans); font-size: 13px; }
+.auth-bar .guest-bar-links-row .secondary-link { text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 360px) {
     .add-find-card.account-card { max-height: calc(var(--app-viewport-height, 100vh) - 16px); }
