@@ -45,6 +45,11 @@ export const RATE_LIMITS = {
     max: 20,
     message: 'too many location lookups. please try again later.',
   },
+  place: {
+    windowMs: MINUTE,
+    max: 60,
+    message: 'too many place lookups. please slow down.',
+  },
   publicPins: {
     windowMs: MINUTE,
     max: 200,

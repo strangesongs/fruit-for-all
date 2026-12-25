@@ -135,6 +135,7 @@ async function createAppWithRateLimiters() {
   const confirmLimiter = limiter('confirm');
   const publicPinsLimiter = limiter('publicPins');
   const locateLimiter = limiter('locate');
+  const placeLimiter = limiter('place');
   const reportLimiter = limiter('report');
   const adminLimiter = limiter('admin');
 
@@ -193,6 +194,7 @@ async function createAppWithRateLimiters() {
 
   // Public endpoints (no auth required)
   app.get('/api/locate', locateLimiter, wrap(controllers.getIpLocation));
+  app.get('/api/place', placeLimiter, wrap(controllers.getPlaceName));
   app.get('/api/pins/public', publicPinsLimiter, wrap(controllers.getPublicPins));
 
   // Authentication endpoints
