@@ -30,7 +30,7 @@ npm test         # node --test tests/server/*.test.js tests/client/*.test.js
 | Data | **Postgres 18 + PostGIS on Railway** since Oct 25, 2026 (`ffa-production`; `ffa-dev` for local work), raw `pg` (no ORM), schema in `server/db/migrations/`. The DynamoDB code was removed in Nov 2026 (PR 5); the old tables (`LoquatUsers`, `LoquatPins`) still exist in AWS, untouched, until the owner deletes them |
 | Auth | bcrypt (12 rounds) + stateless 7-day JWT stored in `localStorage` (`ffa_auth_token`, `ffa_user`) |
 | Email | Resend (optional; it's skipped if `RESEND_API_KEY` is unset) |
-| External | Stadia `stamen_terrain` tiles, ipapi.co (IP → approximate location, `/api/locate`). USDA zones come from a table in the repo (`server/data/zip-zones.csv`), not a service |
+| External | Stadia `stamen_terrain` tiles, the visitor's rough location (`/api/locate`): Cloudflare's visitor location headers if that transform is on, else ipapi.co (keyless; its daily limit counts per calling server). USDA zones come from a table in the repo (`server/data/zip-zones.csv`), not a service |
 | Hosting | Railway (Nixpacks); `GET /health` for checks |
 
 ## Layout of the code
@@ -192,6 +192,7 @@ The approved plan is the "Postgres migration plan" doc (owner approved every rec
 - Server handlers: validate input types **before** using string methods, and wrap the whole body in try/catch. Express 5 forwards a rejected handler to the error middleware, but that answers a bare 500.
 - Pin-list failures (either store) throw `PinsQueryError` → handlers return 503 via `sendPinsError` (never an empty map).
 - Users-table failures throw `UsersQueryError` (never `null`/`false`, which read as "no such user"). Messages meant for people are `UserError`; auth handlers send those as-is and answer anything else with a generic 500 (`sendAuthError`).
+- A visitor's address is `clientIp(req)` (`server/utils/clientIp.js`), never `req.ip`: behind Cloudflare and Railway that's a Cloudflare machine many visitors share.
 - Public responses must never include `submittedBy` or reports: use `toPublicPin` (pinsController.js).
 - Controllers call the database through the `server/schemas/schemas.js` barrel: export new functions there (a test checks every `db.*` call; a missing `confirmPin` export broke "still good?" until Oct 2026).
 - New third-party hosts the browser talks to must be added to the helmet CSP in server.js (`connectSrc`/`imgSrc`).

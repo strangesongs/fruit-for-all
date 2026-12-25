@@ -84,8 +84,11 @@ describe('ip locator', () => {
   });
 
   test('a network error returns the empty location instead of throwing', async () => {
-    const locate = createIpLocator({ fetchImpl: fakeFetch(new Error('boom')).impl });
+    const said = [];
+    const locate = createIpLocator({ fetchImpl: fakeFetch(new Error('boom')).impl, log: (m) => said.push(m) });
     assert.deepEqual(await locate('192.0.2.1'), EMPTY_LOCATION);
+    assert.equal(said.length, 1);
+    assert.ok(!said[0].includes('192.0.2.1')); // the logs never say who visited
   });
 
   test('/api/locate has its own rate limit', () => {
