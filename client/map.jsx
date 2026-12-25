@@ -6,8 +6,11 @@ import { clusterPins } from './utils/clustering.js';
 import { API_BASE } from './utils/config.js';
 import { fetchWithRetry } from './utils/network.js';
 import { connectionNote, failureKind, isOnline, LoadError, SLOW_AFTER_MS } from './utils/connection.js';
+import {
+    dropReplaced, forgetAllFinds, forgetFind, loadSavedFinds, loadSavedView, rememberFinds, rememberView, savedSince,
+} from './utils/savedFinds.js';
 import ConnectionNote from './components/ConnectionNote.jsx';
-import { isOlderThanMonths } from './utils/timeAgo.js';
+import { isOlderThanMonths, timeAgo } from './utils/timeAgo.js';
 import { TINY_MAX, MOBILE_MAX, getBottomChromePx } from './utils/breakpoints.js';
 import { familyOf, markSvg } from './utils/fruitFamilies.js';
 import { ripenessOf, buildViewSummary, lookForHints, MONTH_NAMES, distanceMiles } from './utils/pinSummary.js';
@@ -150,6 +153,11 @@ function mergePins(existing, incoming) {
     const seen = new Set(existing.map(p => p.pinId));
     const added = incoming.filter(p => !seen.has(p.pinId));
     return added.length ? [...existing, ...added] : existing;
+}
+
+// Who's signed in, for the names on saved finds (null for guests).
+function signedInName() {
+    return isAuthenticated() ? (getUser() || {}).userName || null : null;
 }
 
 // Captures the Leaflet map instance into a mutable ref on the parent class
@@ -532,6 +540,11 @@ class Map extends Component {
         this._linkId = typeof window !== 'undefined' ? pinIdFromPath(window.location.pathname) : null;
         this._linkState = this._linkId ? 'pending' : null;
         this._linkedPin = null;
+        this._linkTarget = null; // where that find is, to load around it again
+        // Where the map was last visit (read before this one overwrites it), and whether
+        // it was opened there because there was no way to know where you are.
+        this._savedView = loadSavedView();
+        this._viewRestored = false;
         this._ipDone = false;
         this._onMapReady = null;
     }
@@ -556,6 +569,9 @@ class Map extends Component {
                 if (data && data.success && data.pin && data.pin.coordinates) pin = data.pin;
             }
         } catch (e) { /* network trouble: treat as not found below, without saying it's gone */ }
+        if (gone) forgetFind(pinId, signedInName());
+        else if (pin) rememberFinds([pin], { userName: signedInName() });
+        else pin = loadSavedFinds(signedInName()).find(p => p.pinId === pinId.toLowerCase()) || null;
         if (!pin) {
             this._linkState = gone ? 'gone' : 'failed';
             if (gone) this.syncFindUrl(null); // otherwise the address stays, to try again
@@ -573,8 +589,10 @@ class Map extends Component {
             return;
         }
         this._linkState = 'found';
-        this._linkedPin = pin;
+        // A saved copy isn't held on to: if the find is gone, the next load says so.
+        this._linkedPin = pin.savedAt ? null : pin;
         const target = { lat: pin.coordinates.lat, lng: pin.coordinates.lng };
+        this._linkTarget = target;
         this.updatePinsState(mergePins(this.state.pins, [pin]), {
             spotlightPin: target,
             spotlightSeq: this.state.spotlightSeq + 1,
@@ -630,6 +648,7 @@ class Map extends Component {
         window.addEventListener('online', this.handleOnline);
         window.addEventListener('offline', this.handleOffline);
         this.publishLoadState();
+        if (!this.state.online) this.showSavedFinds();
         this.locateIfAlreadyAllowed();
     }
 
@@ -789,9 +808,10 @@ class Map extends Component {
         if (!pin || !pin.pinId || !pin.coordinates) return;
         if (this._linkedPin && this._linkedPin.pinId === pin.pinId) this._linkedPin = { ...this._linkedPin, ...pin };
         this.invalidatePinCaches();
+        rememberFinds([pin], { userName: signedInName() });
         const exists = this.state.pins.some(p => p.pinId === pin.pinId);
         const nextPins = exists
-            ? this.state.pins.map(p => (p.pinId === pin.pinId ? { ...p, ...pin } : p))
+            ? this.state.pins.map(p => (p.pinId === pin.pinId ? { ...p, ...pin, savedAt: undefined } : p))
             : [...this.state.pins, pin];
         const target = { lat: pin.coordinates.lat, lng: pin.coordinates.lng };
         this.updatePinsState(nextPins, {
@@ -814,7 +834,9 @@ class Map extends Component {
         if (!anchor) return;
         if (anchor.kind !== 'precise' && this._personAnchor && this._personAnchor.kind === 'precise') return;
         this._personAnchor = anchor;
-        this.setState(prev => (prev.shelfAnchor && prev.shelfAnchor.kind === 'area' ? null : { shelfAnchor: anchor }),
+        // An area you chose stays; the one from your last visit gives way to where you really are.
+        this.setState(prev => (prev.shelfAnchor && prev.shelfAnchor.kind === 'area'
+            && !(prev.shelfAnchor.restored && anchor.kind === 'precise') ? null : { shelfAnchor: anchor }),
             () => this.publishPinSummary(this.state.pins));
     };
 
@@ -869,8 +891,12 @@ class Map extends Component {
 
     backToNearMe = () => {
         const a = this._personAnchor;
+        if (!a) { // opened offline where you last were: locate-me can still find you
+            window.dispatchEvent(new CustomEvent('ffa:locate-me'));
+            return;
+        }
         this.setState({ shelfAnchor: a, shelfMark: null }, () => this.publishPinSummary(this.state.pins));
-        if (a && this._leafletMap) this._leafletMap.flyTo([a.lat, a.lng], Math.max(this._leafletMap.getZoom(), 14), { duration: 0.8 });
+        if (this._leafletMap) this._leafletMap.flyTo([a.lat, a.lng], Math.max(this._leafletMap.getZoom(), 14), { duration: 0.8 });
     };
 
     // A shelf entry was chosen: bring its find into the visible map (above the shelf)
@@ -1015,7 +1041,10 @@ class Map extends Component {
         const controller = new AbortController();
         this._requestControllers[requestKey] = controller;
         if (!this._slowTimer) {
-            this._slowTimer = setTimeout(() => this.setState({ slow: true }), SLOW_AFTER_MS);
+            this._slowTimer = setTimeout(() => {
+                this.setState({ slow: true });
+                this.showSavedFinds();
+            }, SLOW_AFTER_MS);
         }
         return controller;
     };
@@ -1034,7 +1063,30 @@ class Map extends Component {
 
     // ── Offline, slow, or finds that don't load ───────────────────────────────
 
-    handleOffline = () => this.setState({ online: false });
+    handleOffline = () => {
+        this.setState({ online: false });
+        this.showSavedFinds();
+    };
+
+    // Finds from earlier loads (utils/savedFinds.js), wherever the map has none of its own.
+    // They carry `savedAt`; the note and the popup say so, and a load that works replaces them.
+    showSavedFinds = () => {
+        const saved = loadSavedFinds(signedInName());
+        if (!saved.length) return;
+        const pins = mergePins(this.state.pins, saved);
+        if (pins !== this.state.pins) this.updatePinsState(pins);
+        // Nobody has moved the map and nothing said where you are: open where you last were.
+        const view = this._savedView;
+        if (!view || this._viewRestored || this._viewBounds || this.state.userLocation || this.linkHoldsView()) return;
+        this._viewRestored = true;
+        this.whenMapReady((map) => {
+            if (!this._personAnchor) {
+                this.setState({ shelfAnchor: { lat: view.lat, lng: view.lng, kind: 'area', city: null, restored: true } });
+            }
+            // After MapEvents has registered, so the zoom and what's in view follow.
+            setTimeout(() => map.setView([view.lat, view.lng], view.zoom, { animate: false }), 60);
+        });
+    };
 
     handleOnline = () => {
         const wasOffline = !this.state.online;
@@ -1071,7 +1123,10 @@ class Map extends Component {
             online: isOnline(),
             retrying: false,
             loading: what === 'area' ? false : prev.loading,
-        }), () => this.publishPinSummary(this.state.pins));
+        }), () => {
+            this.publishPinSummary(this.state.pins);
+            this.showSavedFinds();
+        });
     };
 
     retryLoad = () => {
@@ -1083,7 +1138,14 @@ class Map extends Component {
         if (this._retryArea) {
             const loc = this.state.userLocation;
             this._retryArea = false;
-            if (loc && !this.linkHoldsView()) this.fetchPins(true, this.getLocationBounds(loc.lat, loc.lng));
+            if (this.linkHoldsView()) {
+                // Around the shared find (one that's still opening loads its own area).
+                const t = this._linkTarget;
+                if (t) this.fetchPins(true, this.getLocationBounds(t.lat, t.lng));
+                else if (!loc) this.requestIpLocation(); // in case the find turns out to be gone
+            } else if (loc) this.fetchPins(true, this.getLocationBounds(loc.lat, loc.lng));
+            // Showing your last visit's area: load that, don't fly off to a guess.
+            else if (this._viewRestored) this.fetchPins(true, this.getFallbackBounds());
             else {
                 this.setState({ loading: true });
                 this.requestIpLocation(); // then loads the finds around it
@@ -1173,6 +1235,12 @@ class Map extends Component {
                         this.fetchPins(false, this.getLocationBounds(data.lat, data.lng));
                         return;
                     }
+                    if (this._viewRestored) {
+                        // Too late to move the map: they're looking at their last visit's area.
+                        this.setPersonAnchor({ ...userLocation, kind: 'approx', city: data.city || null });
+                        this.fetchPins(false, this.getFallbackBounds());
+                        return;
+                    }
                     this.setState({ userLocation });
                     this.setPersonAnchor({ ...userLocation, kind: 'approx', city: data.city || null });
                     // A shared link: the map stays on its find and loads around it instead.
@@ -1214,6 +1282,15 @@ class Map extends Component {
         };
     };
 
+    // The finds for an area arrived: they replace what's on the map, except saved finds
+    // outside it (still marked as saved).
+    areaLoaded = (result, bounds, extraState) => {
+        const answer = { bounds, complete: !!bounds && !result.hasMore };
+        rememberFinds(result.pins, { userName: signedInName(), ...answer });
+        const saved = dropReplaced(this.state.pins.filter(p => p.savedAt), result.pins, answer);
+        this.updatePinsState(saved.length ? [...result.pins, ...saved] : result.pins, extraState);
+    };
+
     fetchPins = async (forceRefresh = false, bounds = null) => {
         const controller = this.createRequestController('initialPins');
         const cacheKey = buildPinsCacheKey(bounds);
@@ -1243,7 +1320,7 @@ class Map extends Component {
                 const data = await response.json();
                 if (!data.success) throw new LoadError(response.status);
                 if (bounds) setCache(cacheKey, data.pins);
-                this.updatePinsState(data.pins, { loading: false });
+                this.areaLoaded(data, bounds, { loading: false });
                 this.loadWorked('area');
             } catch (err) {
                 if (!controller.signal.aborted) this.loadFailed('area', err);
@@ -1325,7 +1402,7 @@ class Map extends Component {
             // Cache the pins data with bounds-based key
             setCache(cacheKey, result.pins);
             
-            this.updatePinsState(result.pins, {
+            this.areaLoaded(result, bounds, {
                 loading: false,
                 etag: newEtag || null,
             });
@@ -1366,7 +1443,11 @@ class Map extends Component {
 
     // After sign-out: clear user-specific state and reload public pins (no usernames)
     resetAfterLogout = () => {
-        this.setState({ showMyPinsOnly: false, placing: null, newSpot: null });
+        forgetAllFinds();
+        // The reload may fail (offline), so the names go now.
+        const nameless = ({ submittedBy, ...pin }) => pin;
+        if (this._linkedPin) this._linkedPin = nameless(this._linkedPin);
+        this.setState(prev => ({ showMyPinsOnly: false, placing: null, newSpot: null, pins: prev.pins.map(nameless) }));
         this.refreshPins();
     };
 
@@ -1380,6 +1461,8 @@ class Map extends Component {
     // Handle viewport changes with debouncing — merges new pins into existing set
     handleViewportChange = (bounds, { fresh = false } = {}) => {
         this._viewBounds = bounds;
+        const map = this._leafletMap;
+        if (map) rememberView({ ...map.getCenter(), zoom: map.getZoom() });
         this.publishPinSummary(this.state.pins);
         if (this.debounceTimer) clearTimeout(this.debounceTimer);
         this.debounceTimer = setTimeout(async () => {
@@ -1389,7 +1472,7 @@ class Map extends Component {
             const cached = fresh ? null : getCache(cacheKey);
             if (cached) {
                 this.setState(prev => ({
-                    pins: mergePins(prev.pins, cached)
+                    pins: mergePins(dropReplaced(prev.pins, cached), cached)
                 }), () => this.publishPinSummary(this.state.pins));
                 return;
             }
@@ -1418,7 +1501,9 @@ class Map extends Component {
                 const result = await response.json();
                 if (!result.success) throw new LoadError(response.status);
                 setCache(cacheKey, result.pins);
-                this.setState(prev => ({ pins: mergePins(prev.pins, result.pins) }), () => this.publishPinSummary(this.state.pins));
+                const answer = { bounds, complete: !result.hasMore };
+                rememberFinds(result.pins, { userName: signedInName(), ...answer });
+                this.setState(prev => ({ pins: mergePins(dropReplaced(prev.pins, result.pins, answer), result.pins) }), () => this.publishPinSummary(this.state.pins));
                 this.loadWorked('view');
             } catch (e) {
                 if (!controller.signal.aborted) this.loadFailed('view', e);
@@ -1444,6 +1529,7 @@ class Map extends Component {
             const result = await response.json().catch(() => ({}));
             if (response.ok && result.success) {
                 if (this._linkedPin && this._linkedPin.pinId === pinId) this._linkedPin = null;
+                forgetFind(pinId, signedInName());
                 const updatedPins = this.state.pins.filter(pin => pin.pinId !== pinId);
                 this.invalidatePinCaches();
                 this.updatePinsState(updatedPins);
@@ -1451,7 +1537,10 @@ class Map extends Component {
                 return { ok: true };
             }
             if (response.status === 403) return { ok: false, message: 'only the person who added this find can delete it.' };
-            if (response.status === 404) return { ok: false, message: 'this find was already deleted.' };
+            if (response.status === 404) {
+                forgetFind(pinId, signedInName());
+                return { ok: false, message: 'this find was already deleted.' };
+            }
             return { ok: false, message: 'couldn’t delete it. try again in a moment.' };
         } catch (error) {
             console.error('Error deleting pin:', error);
@@ -1495,15 +1584,16 @@ class Map extends Component {
         const displayPins = clusterPins(filteredPins, bounds, zoom);
         const month = new Date().getMonth() + 1;
         const vb = this._viewBounds;
-        const inViewCount = vb ? filteredPins.filter(p => p.coordinates
+        const inView = vb ? filteredPins.filter(p => p.coordinates
             && p.coordinates.lat >= vb.minLat && p.coordinates.lat <= vb.maxLat
-            && p.coordinates.lng >= vb.minLng && p.coordinates.lng <= vb.maxLng).length : filteredPins.length;
+            && p.coordinates.lng >= vb.minLng && p.coordinates.lng <= vb.maxLng) : filteredPins;
+        const inViewCount = inView.length;
         // The shelf only exists on phones and the Jelly; desktop keeps its empty-area card.
         const shelfMode = !currentUsername
             && (typeof window === 'undefined' || window.innerWidth <= MOBILE_MAX);
         // Only while something is being loaded for the map (not a slow location guess behind it).
         const note = connectionNote({
-            online, failure, hasFinds: filteredPins.length > 0 || (fruitFilter !== ALL_KINDS && pins.length > 0),
+            online, failure, savedAgo: timeAgo(savedSince(inView)), hasFinds: filteredPins.length > 0 || (fruitFilter !== ALL_KINDS && pins.length > 0),
             slow: slow && (loading || !!this._requestControllers.viewportPins),
         });
         const showEmpty = !adding && !shelfMode && !loading && !note && !showMyPinsOnly && vb && inViewCount === 0 && fruitFilter === ALL_KINDS;

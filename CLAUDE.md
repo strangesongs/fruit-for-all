@@ -115,7 +115,10 @@ Rules:
 - State lives in the map: `failure`, `online`, `slow`, `retrying`. Every finds request goes through `createRequestController`/`finishRequest` (the slow clock) and ends in `loadWorked` or `loadFailed` (`'area'` = around you, `'view'` = the viewport). **A failure never empties the map, and is never shown as an empty area.** `retryLoad` (the button, or the browser's `online` event) loads only what failed, and reopens a `/find/<id>` link that couldn't open.
 - The map tells the sidebar with `ffa:load-state` `{ loading, trouble }`, so the shelf, bar and Jelly panel don't say "nothing logged" when finds didn't load (`emptyViewLine`).
 - The map chunk failing to download → `client/components/MapBoundary.jsx` (same note; trying again reloads the page).
-- Service worker: `scripts/build-html.mjs` writes the build's hashed files into `dist/sw.js`, so the app opens offline after one visit. API answers and tiles are still never cached: offline shows only finds already loaded.
+- Service worker: `scripts/build-html.mjs` writes the build's hashed files into `dist/sw.js`, so the app opens offline after one visit. API answers and tiles are still never cached: offline shows only finds already loaded and the saved ones below.
+- **Saved finds** (`client/utils/savedFinds.js`, tested): every load that works keeps its finds in localStorage (`ffa_saved_finds`, up to 1,000, 30 days). The map shows them only when finds can't load, are slow, or the browser is offline (`showSavedFinds`); each carries `savedAt`, which the note ("showing finds saved 3 days ago") and the popup's "saved" row print. An area that loads in full replaces its saved finds, so a removed or hidden one goes then (`dropReplaced`). Only your own name is ever written; signing out wipes everything (`forgetAllFinds`).
+- With no way to know where you are, the map opens at the last view (`ffa_saved_view`, rounded to ~100 m), and stays there when the connection is back.
+- **Map tiles are not saved on purpose.** Stadia's terms (section 8, read Dec 2026) allow a small offline cache only "in a mobile application" and otherwise only what the HTTP cache headers allow. Ask Stadia before changing this.
 
 ## The admin command center (Oct 2026, in progress)
 

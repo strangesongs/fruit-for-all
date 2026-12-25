@@ -47,3 +47,12 @@ test('sw.js keeps the marker the build fills with its file names', () => {
   const sw = fs.readFileSync(new URL('../../client/sw.js', import.meta.url), 'utf8');
   assert.ok(sw.includes('[/* build-files */]'));
 });
+
+test('connectionNote says when the finds in view are saved copies, with the reason', () => {
+  const savedAgo = '3 days ago';
+  for (const state of [{ online: false }, { failure: 'server' }, { failure: 'timeout' }, { failure: 'unreachable' }, { slow: true }]) {
+    assert.match(connectionNote({ ...state, savedAgo, hasFinds: true }).body, /showing finds saved 3 days ago/);
+  }
+  assert.match(connectionNote({ failure: 'server', savedAgo }).body, /our end/);
+  assert.equal(connectionNote({ savedAgo }), null);
+});

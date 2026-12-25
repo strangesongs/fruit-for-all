@@ -28,8 +28,14 @@ jobs:
         with:
           persist-credentials: false
 
+      # Not Ubuntu's: that one is too old for the post-quantum keys (age1pq1…)
+      # age-keygen makes since 1.4.
       - name: install age
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq age >/dev/null
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/age.tgz" https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz
+          echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  $RUNNER_TEMP/age.tgz" | sha256sum --check --quiet
+          tar -xzf "$RUNNER_TEMP/age.tgz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/age" >> "$GITHUB_PATH"
 
       - name: back up
         run: scripts/backup-db.sh

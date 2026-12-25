@@ -17,7 +17,7 @@ Every night at about 2:30 am in Los Angeles, a GitHub job (`.github/workflows/ba
    age-keygen -o ~/ffa-backup-key.txt
    ```
 
-   It prints a public key that starts with `age1`. Save the whole file in a password manager.
+   It prints a public key that starts with `age1`. Since age 1.4 that's about 2,000 characters long, so copy it with `age-keygen -y ~/ffa-backup-key.txt | pbcopy`. Save the whole file in a password manager.
 
 2. **Make the bucket.** Cloudflare dashboard → R2 object storage (accept the R2 subscription if asked) → Create bucket → name it `ffa-backups`, Standard storage class. Leave public access off.
 
