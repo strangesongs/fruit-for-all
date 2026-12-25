@@ -41,6 +41,9 @@ done
 [[ "$BACKUP_DATABASE_URL" =~ ^postgres(ql)?:// ]] || fail "BACKUP_DATABASE_URL isn't a postgres:// address"
 [[ "$BACKUP_DATABASE_URL" != *.railway.internal* ]] || fail "BACKUP_DATABASE_URL is Railway's internal address; use DATABASE_PUBLIC_URL"
 [[ "$BACKUP_PUBLIC_KEY" =~ ^age1[a-z0-9]+$ ]] || fail "BACKUP_PUBLIC_KEY should be the public key, which starts with age1"
+# Tried before anything else, so a bad key shows up at once.
+age --encrypt -r "$BACKUP_PUBLIC_KEY" -o /dev/null < /dev/null 2>/dev/null \
+  || fail "age $(age --version) can't use BACKUP_PUBLIC_KEY: it was copied incompletely, or it's from a newer version of age"
 # Only the scheme and host: the dashboard also shows the address with the bucket on the end.
 [[ "$R2_ENDPOINT" =~ ^https?://[^/]+ ]] || fail "R2_ENDPOINT should look like https://<account id>.r2.cloudflarestorage.com"
 R2_ENDPOINT=${BASH_REMATCH[0]}
@@ -86,7 +89,7 @@ if ! "$here/restore-db.sh" "$work/db.dump" --to "postgres://postgres:check@127.0
 fi
 
 echo "3/5 encrypting"
-age --encrypt -r "$BACKUP_PUBLIC_KEY" -o "$work/$name" "$work/db.dump" 2>/dev/null || fail "BACKUP_PUBLIC_KEY isn't a valid age key"
+age --encrypt -r "$BACKUP_PUBLIC_KEY" -o "$work/$name" "$work/db.dump" 2>/dev/null || fail "encrypting the copy failed"
 rm -f "$work/db.dump"
 
 echo "4/5 saving to R2"
