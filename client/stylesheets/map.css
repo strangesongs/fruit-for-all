@@ -51,7 +51,7 @@
     width: 44px !important;
     height: 44px !important;
     line-height: 44px !important;
-    font-size: 20px !important;
+    font-size: 20px !important; /* a mark, not text */
     font-weight: 400 !important;
     font-family: 'Vollkorn', serif !important;
     color: var(--text) !important;
@@ -118,7 +118,7 @@
     right: 6px !important;
     background: transparent !important;
     border: none !important;
-    font-size: 16px !important;
+    font-size: 16px !important; /* a mark, not text */
     font-weight: bold !important;
     color: var(--red) !important;
     cursor: pointer !important;
@@ -205,7 +205,7 @@
 
 .fruit-title {
     margin: 0;
-    font-size: 1rem;
+    font-size: var(--size-text);
     font-weight: bold;
     color: var(--red);
 }
@@ -223,13 +223,13 @@
 
 .notes-section strong {
     color: var(--text-muted);
-    font-size: 0.72rem;
+    font-size: var(--size-small);
     font-weight: normal;
 }
 
 .pin-age {
     margin: 1px 0 4px 0;
-    font-size: 0.75rem;
+    font-size: var(--size-small);
     color: var(--text-muted);
     font-style: italic;
     letter-spacing: 0.01em;
@@ -237,7 +237,7 @@
 
 .pin-notes {
     margin: 3px 0 0 0;
-    font-size: 0.85rem;
+    font-size: var(--size-text);
     line-height: 1.35;
     color: var(--text);
     font-style: italic;
@@ -253,7 +253,7 @@
     padding: 0;
     text-align: left;
     font-family: var(--font);
-    font-size: 0.85rem;
+    font-size: var(--size-text);
     color: var(--text);
     white-space: normal;
     cursor: pointer;
@@ -279,7 +279,7 @@
 .add-notes-prompt {
     color: var(--text-faint) !important;
     font-style: italic;
-    font-size: 0.85rem !important;
+    font-size: var(--size-text) !important;
     margin: 4px 0 0 0;
 }
 
@@ -298,7 +298,7 @@
     min-height: 80px;
     padding: 8px;
     font-family: inherit;
-    font-size: 0.9rem;
+    font-size: var(--size-text);
     border: 2px solid var(--red);
     border-radius: 4px;
     background: white;
@@ -323,7 +323,7 @@
 .btn.save-notes-btn, .btn.cancel-notes-btn {
     padding: 6px 12px;
     font-family: inherit;
-    font-size: 0.8rem;
+    font-size: var(--size-text);
     font-weight: normal;
     cursor: pointer;
     transition: background 0.15s, box-shadow 0.1s, transform 0.1s;
@@ -379,7 +379,7 @@
     padding: 3px 5px;
     background: #fafafa;
     border-radius: 3px;
-    font-size: 0.72rem;
+    font-size: var(--size-small);
 }
 
 .metadata-item strong {
@@ -398,7 +398,7 @@
 .metadata-item span {
     color: var(--text);
     text-align: right;
-    font-size: 0.72rem;
+    font-size: var(--size-small);
 }
 
 /* Details accordion for pin metadata */
@@ -407,7 +407,7 @@
 }
 
 .metadata-summary {
-    font-size: 0.72rem;
+    font-size: var(--size-small);
     font-weight: bold;
     color: var(--text-muted);
     cursor: pointer;
@@ -426,7 +426,7 @@
 
 .metadata-summary::before {
     content: '▸';
-    font-size: 0.6rem;
+    font-size: 0.6rem; /* a mark, not text */
     color: var(--text-muted);
     transition: transform 0.15s ease;
     display: inline-block;
@@ -452,7 +452,7 @@
     gap: 5px;
     padding: 2px 8px;
     border-radius: 4px;
-    font-size: 0.75rem;
+    font-size: var(--size-small);
     margin-bottom: 5px;
 }
 
@@ -510,7 +510,7 @@
 .season-strip__labels {
     display: flex;
     justify-content: space-between;
-    font-size: 0.55rem;
+    font-size: var(--size-small);
     color: var(--text-muted);
     margin-top: 2px;
     font-family: 'Vollkorn', serif;
@@ -530,7 +530,7 @@
     border-radius: 2px;
     padding: 6px 12px;
     font-family: inherit;
-    font-size: 0.8rem;
+    font-size: var(--size-text);
     font-weight: normal;
     cursor: pointer;
     box-shadow: none;
@@ -599,7 +599,7 @@
     border-radius: 2px;
     box-shadow: 3px 3px 0 rgba(91, 58, 94, 0.22);
     font-family: var(--font-sans, sans-serif);
-    font-size: 0.8rem;
+    font-size: var(--size-small);
     line-height: 1.35;
     text-align: left;
     cursor: default;
@@ -631,7 +631,7 @@
 .locate-me-why p {
     margin: 0 0 10px;
     font-family: var(--font);
-    font-size: 15px;
+    font-size: var(--size-text);
     line-height: 1.4;
 }
 .locate-me-why__actions { display: flex; flex-direction: column; gap: 8px; }
@@ -640,7 +640,7 @@
     min-height: 44px;
     margin: 0 3px 3px 0; /* room for the persimmon block */
     font-family: var(--font);
-    font-size: 16px;
+    font-size: var(--size-text);
 }
 .locate-me-why__no {
     min-height: 40px;
@@ -649,7 +649,7 @@
     border: 1.5px solid var(--text);
     border-radius: 2px;
     font-family: var(--font);
-    font-size: 15px;
+    font-size: var(--size-text);
     cursor: pointer;
 }
 .locate-me-why__no:hover { background: var(--card-hover); }
@@ -658,7 +658,7 @@
 }
 @media (max-width: 360px) {
     .locate-me-why { padding: 9px; }
-    .locate-me-why p { font-size: 14px; margin-bottom: 8px; }
+    .locate-me-why p { margin-bottom: 8px; }
     body:has(.mobile-panel) .locate-me-why { display: none; }
 }
 
@@ -676,7 +676,7 @@
     background: rgba(242, 236, 224, 0.92);
     color: var(--red);
     font-family: 'Vollkorn', serif;
-    font-size: 0.72rem;
+    font-size: var(--size-small);
     padding: 3px 8px;
     border-radius: 4px;
     border: 1px solid var(--border);
@@ -714,7 +714,7 @@
     text-align: center;
     font-family: 'Vollkorn', serif;
     color: var(--text-muted);
-    font-size: 0.9rem;
+    font-size: var(--size-text);
     pointer-events: none;
     box-shadow: 5px 6px 10px rgba(0,0,0,0.18);
     max-width: 220px;
@@ -722,7 +722,7 @@
 
 .my-pins-empty strong {
     display: block;
-    font-size: 1rem;
+    font-size: var(--size-text);
     color: var(--red);
     margin-bottom: 6px;
 }
@@ -734,7 +734,7 @@
 
 /* Attribution — keep legally required credit but render it unobtrusively */
 .leaflet-control-attribution {
-    font-size: 0.55rem !important;
+    font-size: 0.55rem !important; /* the map's credit, not text to read */
     line-height: 1.2 !important;
     opacity: 0.5 !important;
     background: transparent !important;
@@ -808,7 +808,7 @@
     border-radius: 4px;
     color: var(--text-muted);
     font: inherit;
-    font-size: 0.82rem;
+    font-size: var(--size-text);
     padding: 4px 10px;
     cursor: pointer;
     transition: background 0.15s, color 0.15s, border-color 0.15s;
@@ -826,7 +826,7 @@
 }
 
 .freshness-line {
-    font-size: 0.78rem;
+    font-size: var(--size-small);
     color: var(--text-faint);
     margin: 0;
     line-height: 1.4;
@@ -1016,7 +1016,7 @@
     justify-content: center;
     font-family: 'Vollkorn', serif;
     font-weight: 700;
-    font-size: 15px;
+    font-size: var(--size-text);
     animation: ffa-pin-settle 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -1050,7 +1050,7 @@
 
 .entry-kind {
     font-family: var(--font-sans);
-    font-size: 12px;
+    font-size: var(--size-small);
     font-weight: 600;
     letter-spacing: 0.06em;
     color: var(--text-muted);
@@ -1070,7 +1070,7 @@
 
 .pin-popup.pin-entry .fruit-title {
     font-family: 'Vollkorn', serif;
-    font-size: 26px !important;
+    font-size: var(--size-title) !important;
     line-height: 1.05;
     color: var(--text) !important;
     font-weight: 700 !important;
@@ -1096,20 +1096,20 @@
     margin: 0;
     font-family: 'Vollkorn', serif;
     font-style: italic;
-    font-size: 16px;
+    font-size: var(--size-text);
     line-height: 1.4;
     color: var(--text);
 }
 
 .pin-popup.pin-entry .pin-notes--empty {
     color: var(--text-muted);
-    font-size: 15px;
+    font-size: var(--size-text);
 }
 
 .entry-signature {
     align-self: flex-end;
     font-family: 'Vollkorn', serif;
-    font-size: 14px;
+    font-size: var(--size-small);
     color: var(--ink-soft);
 }
 
@@ -1133,7 +1133,7 @@
     margin: 0;
     padding: 10px 16px 12px;
     font-family: var(--font-sans);
-    font-size: 13px;
+    font-size: var(--size-small);
     line-height: 1.35;
 }
 .entry-facts dt { font-weight: 600; }
@@ -1151,7 +1151,7 @@
     padding: 7px 10px;
     border: 2px dotted var(--text);
     font-family: var(--font-sans);
-    font-size: 12px;
+    font-size: var(--size-small);
     line-height: 1.4;
     color: var(--text);
 }
@@ -1187,7 +1187,7 @@
     align-items: center;
     justify-content: center;
     font-family: 'Vollkorn', serif;
-    font-size: 16px;
+    font-size: var(--size-text);
     border-radius: 2px;
 }
 .pin-popup.pin-entry .still-good-btn {
@@ -1236,8 +1236,8 @@
     color: var(--text);
 }
 .map-empty-card__mark { display: flex; }
-.map-empty-card__title { margin: 0; font-weight: 700; font-size: 21px; line-height: 1.15; }
-.map-empty-card__hint { margin: 0; font-style: italic; font-size: 15px; line-height: 1.4; color: var(--ink-soft); }
+.map-empty-card__title { margin: 0; font-weight: 700; font-size: var(--size-name); line-height: 1.15; }
+.map-empty-card__hint { margin: 0; font-style: italic; font-size: var(--size-text); line-height: 1.4; color: var(--ink-soft); }
 .map-empty-card button.map-empty-card__primary {
     min-height: 44px;
 }
@@ -1247,7 +1247,7 @@
     box-shadow: none;
     color: var(--red);
     font-family: 'Vollkorn', serif;
-    font-size: 15px;
+    font-size: var(--size-text);
     min-height: 40px;
     cursor: pointer;
     text-decoration: underline;
@@ -1257,18 +1257,20 @@
 /* Jelly Star: no room for the card; the panel carries the message */
 @media (max-width: 360px) {
     .map-empty-card { display: none; }
+    /* Smaller print on purpose: at full size "directions" drops off a 427px
+       screen and "still good →" breaks in two. Fields stay at 16px. */
+    .pin-popup.pin-entry { --size-small: 0.75rem; --size-text: 0.875rem; }
+    .pin-popup.pin-entry :is(input, textarea) { --size-text: 1rem; }
     .pin-popup.pin-entry { max-width: none; min-width: 0; padding-bottom: 10px; }
     .entry-head { padding: 9px 36px 6px 12px; gap: 3px; }
-    .entry-kind { font-size: 11px; }
-    .pin-popup.pin-entry .fruit-title { font-size: 20px !important; }
+    .pin-popup.pin-entry .fruit-title { font-size: var(--size-name) !important; }
     .entry-mark svg { width: 30px; height: 30px; }
     .entry-rules, .entry-meander { margin-left: 12px; margin-right: 12px; }
     .entry-meander { width: calc(100% - 24px); }
     .entry-notes { padding: 8px 12px 6px; }
-    .pin-popup.pin-entry .pin-notes { font-size: 14px; }
-    .entry-facts { grid-template-columns: 56px minmax(0, 1fr); gap: 5px 8px; padding: 8px 12px; font-size: 12px; }
+    .entry-facts { grid-template-columns: 56px minmax(0, 1fr); gap: 5px 8px; padding: 8px 12px; }
     .entry-actions { padding: 0 12px; gap: 6px; }
-    .pin-popup.pin-entry .still-good-btn, .entry-directions, .entry-thanks { font-size: 14px; min-height: 40px; }
+    .pin-popup.pin-entry .still-good-btn, .entry-directions, .entry-thanks { min-height: 40px; }
 }
 
 /* ── Season shelf on the map ─────────────────────────────── */
@@ -1287,7 +1289,7 @@
     border-radius: 20px;
     box-shadow: 3px 3px 0 var(--citron);
     font-family: var(--font);
-    font-size: 15px;
+    font-size: var(--size-text);
     color: var(--text);
     white-space: nowrap;
     cursor: pointer;
@@ -1317,7 +1319,7 @@
     background: var(--fig);
     color: var(--paper);
     font-family: 'Vollkorn', serif;
-    font-size: 11px;
+    font-size: 11px; /* a pin's number, not text: it fits an 18px disk */
     font-weight: 700;
     display: flex;
     align-items: center;
@@ -1338,7 +1340,6 @@
         top: 12px;
         left: 12px;
         transform: none;
-        font-size: 14px;
     }
 
     .search-area-stamp:active {
@@ -1400,7 +1401,7 @@
     padding: 0 3px;
     background: var(--paper);
     font-family: var(--font-sans);
-    font-size: 11px;
+    font-size: var(--size-small);
     line-height: 1.3;
     color: var(--text);
     white-space: nowrap;
@@ -1431,7 +1432,7 @@
     border-radius: 2px;
     padding: 6px 14px;
     font-family: inherit;
-    font-size: 0.8rem;
+    font-size: var(--size-text);
     box-shadow: none;
 }
 .btn.pin-edit-btn:hover { background-color: var(--card-hover); box-shadow: none; }
@@ -1443,7 +1444,7 @@
     text-align: left;
     font-family: var(--font);
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--size-text);
 }
 .btn.delete-pin-btn.delete-pin-btn--confirm { border-width: 2px; font-weight: 600; }
 .pin-delete-error {
@@ -1453,7 +1454,7 @@
     border-left: 4px solid var(--persimmon);
     text-align: left;
     font-family: var(--font-sans);
-    font-size: 13px;
+    font-size: var(--size-small);
 }
 
 /* ── A find's links: share it, report a problem (both in the popup) ── */
@@ -1472,7 +1473,7 @@
     min-height: 36px;
     color: var(--text-muted);
     font-family: var(--font-sans);
-    font-size: 13px;
+    font-size: var(--size-small);
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 3px;
@@ -1484,7 +1485,7 @@
     margin: 0 16px;
     font-family: var(--font);
     font-style: italic;
-    font-size: 14px;
+    font-size: var(--size-text);
     color: var(--text);
 }
 .entry-share-url {
@@ -1495,7 +1496,7 @@
     padding: 6px 8px;
     font-family: var(--font-sans);
     font-style: normal;
-    font-size: 16px; /* iOS zooms the page on smaller inputs */
+    font-size: var(--size-text); /* iOS zooms the page on smaller inputs */
     color: var(--text);
     background: var(--paper);
     border: 1px solid var(--text-muted);
@@ -1513,7 +1514,7 @@
     margin-bottom: 4px;
     font-family: var(--font);
     font-style: italic;
-    font-size: 16px;
+    font-size: var(--size-text);
     color: var(--text);
 }
 .entry-report__reason {
@@ -1522,7 +1523,7 @@
     gap: 8px;
     padding: 4px 0;
     font-family: var(--font);
-    font-size: 15px;
+    font-size: var(--size-text);
     line-height: 1.25;
     color: var(--text);
     cursor: pointer;
@@ -1537,7 +1538,7 @@
 .entry-report__reason small {
     display: block;
     font-family: var(--font-sans);
-    font-size: 12px;
+    font-size: var(--size-small);
     color: var(--text-muted);
 }
 .entry-report__note {
@@ -1547,7 +1548,7 @@
     margin: 6px 0 8px;
     padding: 6px 8px;
     font-family: var(--font);
-    font-size: 16px; /* iOS zooms the page on smaller inputs */
+    font-size: var(--size-text); /* iOS zooms the page on smaller inputs */
     line-height: 1.3;
     color: var(--text);
     background: var(--paper);
@@ -1567,7 +1568,7 @@
     width: auto;
     margin: 0;
     padding: 6px 14px;
-    font-size: 0.85rem;
+    font-size: var(--size-text);
 }
 .pin-popup.pin-entry .btn.entry-report__cancel {
     background-color: transparent;
@@ -1583,7 +1584,7 @@
     padding-left: 8px;
     border-left: 4px solid var(--persimmon);
     font-family: var(--font-sans);
-    font-size: 13px;
+    font-size: var(--size-small);
 }
 .entry-report-thanks {
     margin: 10px 16px 0;
@@ -1592,7 +1593,7 @@
     border-radius: 2px;
     font-family: var(--font);
     font-style: italic;
-    font-size: 15px;
+    font-size: var(--size-text);
     color: var(--leaf);
 }
 
@@ -1600,5 +1601,7 @@
     .entry-links { padding: 4px 12px 0; }
     .entry-share-note { margin: 0 12px; }
     .entry-report, .entry-report-thanks { margin-left: 12px; margin-right: 12px; }
-    .entry-report__reason { font-size: 14px; padding: 3px 0; }
+    .entry-report__reason { padding: 3px 0; }
+    .pin-popup.pin-entry .btn.entry-report__send,
+    .pin-popup.pin-entry .btn.entry-report__cancel { padding: 6px 4px; }
 }
