@@ -677,6 +677,7 @@ class Map extends Component {
     };
 
     componentWillUnmount() {
+        if (this._placeRequest) this._placeRequest.abort();
         if (this.debounceTimer) clearTimeout(this.debounceTimer);
         this.cancelRequest('ipLocate');
         this.cancelRequest('initialPins');
@@ -863,7 +864,29 @@ class Map extends Component {
         if (!map) return;
         const c = map.getCenter();
         this.setState({ shelfAnchor: { lat: c.lat, lng: c.lng, kind: 'area', city: null }, showSearchArea: false, shelfMark: null },
-            () => this.publishPinSummary(this.state.pins));
+            () => { this.publishPinSummary(this.state.pins); this.nameSearchedArea(c); });
+    };
+
+    // "near echo park" for the searched area. Until it answers (or if it can't), the shelf
+    // says how far away the area is.
+    nameSearchedArea = async (c) => {
+        // Not createRequestController: a slow name mustn't bring up the "finds are slow" note.
+        if (this._placeRequest) this._placeRequest.abort();
+        const controller = new AbortController();
+        this._placeRequest = controller;
+        try {
+            // 3 decimals (~100 m) is plenty for a neighborhood.
+            const params = new URLSearchParams({ lat: c.lat.toFixed(3), lng: c.lng.toFixed(3) });
+            const response = await fetchWithRetry(`${API_BASE}/api/place?${params}`, { signal: controller.signal }, { timeoutMs: 5000, retries: 1 });
+            if (!response.ok) return;
+            const { name } = await response.json();
+            const a = this.state.shelfAnchor;
+            // Another area may have been searched, or the shelf sent back to the person, meanwhile.
+            if (!name || controller.signal.aborted || !a || a.kind !== 'area' || a.lat !== c.lat || a.lng !== c.lng) return;
+            this.setState({ shelfAnchor: { ...a, place: name } }, () => this.publishPinSummary(this.state.pins));
+        } catch (e) {
+            /* the distance stays */
+        }
     };
 
     backToNearMe = () => {
@@ -921,6 +944,7 @@ class Map extends Component {
                 anchor: anchor ? {
                     kind: anchor.kind,
                     city: anchor.city || null,
+                    place: anchor.place || null,
                     fromYou: anchor.kind === 'area' ? areaFromYou(this._personAnchor, anchor) : '',
                 } : { kind: 'none', city: null },
                 shelf,

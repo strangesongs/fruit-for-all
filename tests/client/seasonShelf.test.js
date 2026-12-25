@@ -94,6 +94,9 @@ describe('shelf text', () => {
     assert.equal(shelfHeadText({ kind: 'approx', city: null }, 'october'), 'near you (approx.)');
     assert.equal(shelfHeadText({ kind: 'area', fromYou: '4 mi east of you' }, 'october'), '4 mi east of you · october');
     assert.equal(shelfHeadText({ kind: 'area', fromYou: '' }, 'october'), 'in season in this area · october');
+    const named = { kind: 'area', place: 'Echo Park', fromYou: '4 mi east of you' };
+    assert.equal(shelfHeadText(named, 'october'), 'near echo park · october');
+    assert.equal(shelfHeadText(named, 'october', { filtered: true }), 'near echo park');
     assert.equal(shelfHeadText({ kind: 'none' }, 'october'), 'in season this october');
   });
 
