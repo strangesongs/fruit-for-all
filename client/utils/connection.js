@@ -38,24 +38,26 @@ export function failureKind(error) {
  *   failure   failureKind() of the last load, or null
  *   slow      a load has been running longer than SLOW_AFTER_MS
  *   hasFinds  the map already has finds on it
+ *   savedAgo  finds in view are saved copies (utils/savedFinds.js), from this long ago: "2 days ago"
  */
-export function connectionNote({ online = true, failure = null, slow = false, hasFinds = false } = {}) {
+export function connectionNote({ online = true, failure = null, slow = false, hasFinds = false, savedAgo = null } = {}) {
+  const saved = savedAgo ? `showing finds saved ${savedAgo}. some may have changed.` : '';
   if (!online) {
     return {
       title: 'you’re offline.',
-      body: hasFinds
+      body: saved || (hasFinds
         ? 'the finds already on the map are still here. the rest will load when you’re back.'
-        : 'finds will load when you’re back online.',
+        : 'finds will load when you’re back online.'),
       retry: true,
     };
   }
   if (failure) {
-    const title = hasFinds ? 'couldn’t load more finds.' : 'couldn’t load the finds.';
-    if (failure === 'server') return { title, body: 'the trouble is on our end. try again soon.', retry: true };
-    if (failure === 'timeout') return { title, body: 'the connection is very slow here.', retry: true };
-    return { title, body: 'check your connection.', retry: true };
+    const title = saved ? 'couldn’t load the latest finds.' : hasFinds ? 'couldn’t load more finds.' : 'couldn’t load the finds.';
+    const why = failure === 'server' ? `the trouble is on our end.${saved ? '' : ' try again soon.'}`
+      : failure === 'timeout' ? 'the connection is very slow here.' : 'check your connection.';
+    return { title, body: saved ? `${why} ${saved}` : why, retry: true };
   }
-  if (slow) return { title: 'slow connection.', body: 'still loading finds…', retry: false };
+  if (slow) return { title: 'slow connection.', body: saved ? `still loading. ${saved}` : 'still loading finds…', retry: false };
   return null;
 }
 

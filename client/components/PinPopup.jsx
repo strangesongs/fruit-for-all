@@ -297,6 +297,12 @@ export default function PinPopup({
             <dd>{added}</dd>
           </>
         )}
+        {pin.savedAt && (
+          <>
+            <dt>saved</dt>
+            <dd>{relativeTime(pin.savedAt)}. it may have changed.</dd>
+          </>
+        )}
       </dl>
 
       {family === 'medicinal' && (
