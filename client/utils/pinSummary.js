@@ -1,4 +1,4 @@
-// Pure helpers behind the bar's "in season / almanac / nearest" tabs, the pin rings
+// Pure helpers behind the bar's "in season / nearest" tabs, the pin rings
 // and the catalog-entry popup. No DOM, no React — unit-tested in tests/client.
 import { FRUIT_SEASONS, getSeason, getSeasonForZone } from './fruitSeasons.js';
 import { familyOf } from './fruitFamilies.js';
@@ -150,12 +150,6 @@ export function buildViewSummary(pins, center, month) {
   const ripe = groups.filter((g) => g.ripe);
   const ripeCount = list.filter((p) => ripenessOf(p, month) === 'ripe').length;
 
-  // Almanac rows: in-season kinds first, then others; only kinds with season data.
-  const almanac = [...ripe, ...groups.filter((g) => !g.ripe)]
-    .map((g) => ({ fruitType: g.fruitType, family: g.family, months: seasonMonthsFor(g.fruitType, zone) }))
-    .filter((r) => r.months && r.months.length)
-    .slice(0, 5);
-
   return {
     pinCount: list.length,
     ripeCount,
@@ -163,7 +157,6 @@ export function buildViewSummary(pins, center, month) {
     fruitTypes: groups.map((g) => g.fruitType).sort(),
     ripe: ripe.slice(0, 6),
     nearest: ripe[0] || null,
-    almanac,
   };
 }
 

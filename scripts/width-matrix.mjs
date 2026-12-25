@@ -20,7 +20,8 @@
 //     screen, buttons tappable, the browser not asked until "use my location"), once,
 //   - on an iPhone, a find's directions go to Apple Maps, with Google Maps beside them,
 //   - the Jelly's panel (signed out and in): on screen, or scrollable to its last row,
-//   - phones, the almanac (shelf and signed-in tab): on screen, columns not cut off,
+//   - phones and the Jelly, the almanac (signed out and in): on screen, turns a month, lists
+//     what else to look for, and a kind opens its find,
 //   - the fruit filter, signed out and in: the card is on screen, choosing a kind leaves
 //     only its finds and says so, and "every kind" can be had back; signed in, with more
 //     kinds in view than SEARCH_ABOVE, its search finds a kind by another name,
@@ -227,23 +228,39 @@ async function checkPanel(page, size, where, step) {
   }
 }
 
+// The almanac, already opened: the page fills the screen, turns a month, lists what else
+// to look for without scrolling sideways, and a kind opens its find on the map.
 async function checkAlmanac(page, size, where, step) {
-  const m = await measure(page, ['.almanac']);
-  const table = m.boxes['.almanac'];
-  inside(where, 'almanac', table, m);
+  const m = await measure(page, ['.almanac-page', '.almanac-head']);
+  inside(where, 'the page', m.boxes['.almanac-page'], m);
+  inside(where, 'its head', m.boxes['.almanac-head'], m);
   noOverflow(where, m);
-  const months = await page.evaluate(() => {
-    const row = document.querySelector('.almanac__row:not(.almanac__row--head)');
-    if (!row) return null;
-    const cells = [...row.querySelectorAll('.almanac__cell')].map((c) => c.getBoundingClientRect());
-    return { n: cells.length, right: Math.max(...cells.map((c) => c.right)), narrow: Math.min(...cells.map((c) => c.width)) };
-  });
-  check(where, !!months && months.n === 12, `expected 12 months in a row, got ${months ? months.n : 'no rows'}`);
-  if (months && table) {
-    check(where, months.right <= table.right + 1, 'december is cut off');
-    check(where, months.narrow > 4, `month cells are ${Math.round(months.narrow)}px wide`);
-  }
+  const month = () => page.textContent('.almanac-month', { timeout: 5000 }).catch(() => '');
+  const first = await month();
+  // Not the calendar's month: the sample lemon is in season all year, whatever today is.
+  const kinds = await page.$$eval('.almanac-kind__name', (els) => els.map((e) => e.textContent));
+  check(where, kinds.includes('lemon'), `lemon should be in season in ${first}, got ${kinds.join() || 'nothing'}`);
   await shot(page, size, step);
+
+  if (await tap(page, where, '.almanac-turn[aria-label^="next"]')) check(where, (await month()) !== first, '› did not turn the month');
+  await tap(page, where, '.almanac-turn[aria-label^="back"]');
+  check(where, (await month()) === first, '‹ did not turn it back');
+
+  if (await tap(page, where, '.almanac-more')) {
+    const wide = await page.$eval('.almanac-body', (el) => el.scrollWidth - el.clientWidth);
+    check(where, (await page.$$('.almanac-others__kinds')).length > 0, 'nothing more to look for');
+    check(where, wide <= 1, `the page's content is ${wide}px too wide`);
+    await shot(page, size, `${step}-more`);
+  }
+  if (await tap(page, where, '.almanac-kind:has(.almanac-kind__name:text-is("lemon"))')) {
+    check(where, !(await page.$('.almanac-page')), 'the almanac stays open after choosing a kind');
+    await page.waitForSelector('.pin-entry', { timeout: 8000 }).catch(() => {});
+    const card = await page.textContent('.pin-entry', { timeout: 2000 }).catch(() => '');
+    check(where, /lemon/.test(card), `choosing lemon should open its find, got "${card.slice(0, 40)}"`);
+    await shot(page, size, `${step}-chosen`);
+  }
+  await page.goto(BASE + '/');
+  await page.waitForTimeout(1500);
 }
 
 // Opens the fruit filter the way this layout does, picks loquat, then undoes it.
@@ -529,7 +546,11 @@ async function runSize(browser, size) {
 
     if (size.name === 'jelly') {
       const w = `${tag} panel, signed out`;
-      if (await tap(page, w, '.shelf-strip .shelf-head__name')) await checkPanel(page, size, w, 'panel');
+      if (await tap(page, w, '.shelf-strip .shelf-head__name')) {
+        await checkPanel(page, size, w, 'panel');
+        const wa = `${tag} almanac, signed out`;
+        if (await tap(page, wa, '[data-almanac-open]')) await checkAlmanac(page, size, wa, 'almanac');
+      }
     } else if (size.width <= 768) {
       const w = `${tag} almanac on the shelf`;
       if (await tap(page, w, '.shelf-foot .shelf-head__link >> text=the almanac')) await checkAlmanac(page, size, w, 'almanac');
@@ -587,12 +608,13 @@ async function runSize(browser, size) {
       const w = `${tag} panel, signed in`;
       if (await tap(page, w, '.mobile-fab')) {
         await checkPanel(page, size, w, 'panel-signed-in');
-        await tap(page, w, '.mobile-fab');
+        const wa = `${tag} almanac, signed in`;
+        if (await tap(page, wa, '[data-almanac-open]')) await checkAlmanac(page, size, wa, 'almanac-signed-in');
       }
     } else if (size.width <= 768) {
-      const w = `${tag} almanac tab`;
-      if (!(await page.$('#bar-tab-almanac'))) await tap(page, w, '.auth-bar .bar-handle');
-      if (await tap(page, w, '#bar-tab-almanac')) await checkAlmanac(page, size, w, 'almanac-signed-in');
+      const w = `${tag} almanac, signed in`;
+      if (!(await page.$('[data-almanac-open]'))) await tap(page, w, '.auth-bar .bar-handle');
+      if (await tap(page, w, '[data-almanac-open]')) await checkAlmanac(page, size, w, 'almanac-signed-in');
     }
 
     // Account settings: opened the way this layout offers it, each form on screen.

@@ -19,7 +19,7 @@ Read `CLAUDE.md` first. This is the to-do list for whoever picks up next.
 
 What shipped (details in `CLAUDE.md` → Design system):
 - Tokens in `:root` (sidebar.css): paper `#f7f1e3`, key ink `#2a2420`, fig `#5b3a5e` (accent: buttons, the month, yours), leaf `#4f6b3a` (in season), persimmon / citron / sage (colour blocks only). `--red*`, `--olive`, `--del` are aliases. Legacy hex in map.css/sidebar.css replaced with tokens. Theme colour + manifest updated.
-- Pin marks print as two blocks: colour shape under the ink linework, offset 1.4 units (`BLOCKS` + `markSvg(…, { block: true })` in fruitFamilies.js, tested). In season = leaf ring + colour block; yours = solid fig disk; not in season = faded, no block. Bar "in season"/"nearest" marks use blocks; almanac marks stay plain.
+- Pin marks print as two blocks: colour shape under the ink linework, offset 1.4 units (`BLOCKS` + `markSvg(…, { block: true })` in fruitFamilies.js, tested). In season = leaf ring + colour block; yours = solid fig disk; not in season = faded, no block. Bar "in season"/"nearest" marks use blocks.
 - Clusters: ink ring over an offset citron disk. Popup: 40px block mark, persimmon season dots (fig ring = this month), fig "directions".
 - Map: `#ffa-duotone` SVG filter (in `client/map-index.html`) re-inks the Stadia tiles warm brown on paper, per tile. A leaf-green ink was tried and rejected (competed with the in-season rings).
 - Jelly (≤360px): zoom + locate hide while a popup is open (`:has()` rule in map.css). Fixes the old popup-over-zoom overlap.
