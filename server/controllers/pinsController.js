@@ -6,7 +6,8 @@ import { isDuplicateConfirm, markConfirmed, isDuplicateReport, markReported } fr
 import crypto from 'crypto';
 import { Resend } from 'resend';
 import { logEmailResult } from '../utils/email.js';
-import { createIpLocator, EMPTY_LOCATION } from '../utils/ipLocate.js';
+import { clientIp } from '../utils/clientIp.js';
+import { cloudflareLocation, createIpLocator, EMPTY_LOCATION } from '../utils/ipLocate.js';
 import { placeNameAt } from '../utils/placeNames.js';
 import { FRUIT_LIST } from '../../client/utils/fruitList.js';
 import { appUrl as emailBaseUrl } from '../utils/appUrl.js';
@@ -97,7 +98,7 @@ const locateIp = createIpLocator();
 
 export const getIpLocation = async (req, res) => {
   try {
-    const location = await locateIp(req.ip);
+    const location = cloudflareLocation(req.headers) || await locateIp(clientIp(req));
     if (location.lat !== null) res.setHeader('Cache-Control', 'private, max-age=3600');
     return res.json(location);
   } catch (e) {
@@ -193,7 +194,7 @@ export const reportPin = async (req, res) => {
       return res.status(400).json({ success: false, message: check.message });
     }
     const { reason, note } = check.report;
-    const ip = req.ip ?? '127.0.0.1';
+    const ip = clientIp(req);
     const store = req.redisClient ?? null;
     const id = pinId.toLowerCase();
     if (await isDuplicateReport(store, id, ip)) {
@@ -390,7 +391,7 @@ export const confirmPin = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid pin ID' });
     }
 
-    const ip = req.ip ?? '127.0.0.1';
+    const ip = clientIp(req);
     const redisClient = req.redisClient ?? null;
 
     if (await isDuplicateConfirm(redisClient, pinId, ip)) {

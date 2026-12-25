@@ -12,12 +12,14 @@ import { createMemoryDedupStore } from './server/utils/confirmDedup.js';
 import { wrap } from './server/utils/wrap.js';
 import { writePause } from './server/utils/writePause.js';
 import { RATE_LIMITS } from './server/utils/rateLimits.js';
+import { clientIp } from './server/utils/clientIp.js';
 import fs from 'fs';
 
 const app = express();
 const PORT = Number.parseInt(process.env.PORT || '8080', 10);
 
-// Trust the first proxy hop (Railway, etc.) so req.ip returns the real client IP
+// Trust the first proxy hop (Railway). Behind Cloudflare that still isn't the visitor:
+// use clientIp(req) (server/utils/clientIp.js) for their address, not req.ip.
 app.set('trust proxy', 1);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -116,7 +118,7 @@ async function createAppWithRateLimiters() {
     console.log('[rate-limit] in-memory (set REDIS_URL for multi-replica limit consistency)');
   }
 
-  const keyGen = (req) => ipKeyGenerator(req.ip ?? '127.0.0.1');
+  const keyGen = (req) => ipKeyGenerator(clientIp(req));
   const limiterDefaults = { standardHeaders: true, legacyHeaders: false, keyGenerator: keyGen };
 
   // The client parses every /api response as JSON, so limits answer in JSON too.
