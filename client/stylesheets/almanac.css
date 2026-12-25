@@ -1,0 +1,137 @@
+/* ── The almanac (components/Almanac.jsx) ────────────────────────────────────────
+   A page of paper over the whole screen, phones and the Jelly only. One rule under the
+   month; space does the rest. The layout's chrome and the map step aside meanwhile. */
+
+body.ffa-almanac .guest-bar,
+body.ffa-almanac .shelf-strip,
+body.ffa-almanac .mobile-fab,
+body.ffa-almanac .mobile-panel,
+body.ffa-almanac .filter-chip { display: none !important; }
+body.ffa-almanac .map-area { visibility: hidden; } /* keeps its size, and out of the tab order */
+
+.almanac-page {
+    position: fixed;
+    top: var(--top-edge, 0px); /* the iPhone app's strip of paper under the clock */
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1200;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    background: var(--paper);
+    color: var(--text);
+    font-family: var(--font);
+}
+
+.almanac-head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    margin: 0 20px;
+    padding: 14px 0 10px;
+    border-bottom: 3px solid var(--text);
+    box-shadow: 0 2px 0 var(--paper), 0 3px 0 var(--text); /* thick over thin */
+}
+.almanac-month {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--size-title);
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--fig);
+    outline: none;
+}
+.almanac-turn {
+    flex: 0 0 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 26px; /* a mark, not text */
+    line-height: 1;
+    cursor: pointer;
+}
+
+.almanac-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: 4px;
+    padding: 0 20px calc(24px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.almanac-label {
+    margin: 0;
+    padding: 18px 0 4px;
+    font-family: var(--font-sans);
+    font-size: var(--size-small);
+    font-weight: 400;
+    line-height: 1.3;
+    color: var(--text-muted);
+}
+.almanac-kinds { list-style: none; margin: 0; padding: 0; }
+.almanac-kinds li { margin: 0; padding: 0; }
+.almanac-kind {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 50px;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--text);
+    font-family: var(--font);
+    text-align: left;
+    cursor: pointer;
+}
+.almanac-kind__mark { display: inline-flex; flex: 0 0 auto; line-height: 0; }
+.almanac-kind__name { flex: 1 1 auto; min-width: 0; font-size: var(--size-name); font-weight: 700; line-height: 1.15; }
+.almanac-kind__away { flex: 0 0 auto; font-family: var(--font-sans); font-size: var(--size-small); color: var(--text-muted); }
+.almanac-kind:hover .almanac-kind__name { color: var(--fig); }
+
+.almanac-empty {
+    margin: 0;
+    padding: 18px 0 0;
+    font-style: italic;
+    font-size: var(--size-text);
+    line-height: 1.4;
+}
+.almanac-more {
+    display: block;
+    min-height: 44px;
+    margin: 12px 0 0;
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--fig);
+    font-family: var(--font-sans);
+    font-size: var(--size-small);
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+.almanac-others__intro { margin: 0; font-style: italic; font-size: var(--size-text); line-height: 1.4; }
+.almanac-others__kinds { margin: 0; font-size: var(--size-text); line-height: 1.5; }
+
+.almanac-turn:focus-visible,
+.almanac-kind:focus-visible,
+.almanac-more:focus-visible { outline: 2px solid var(--fig); outline-offset: -2px; }
+
+/* Jelly Star (≤ 360px): six kinds fit without scrolling */
+@media (max-width: 360px) {
+    .almanac-head { margin: 0 12px; padding: 4px 0; }
+    .almanac-month { font-size: var(--size-name); }
+    .almanac-turn { flex-basis: 36px; }
+    .almanac-body { padding: 0 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
+    .almanac-label { padding: 7px 0 0; }
+    .almanac-kind { min-height: 42px; }
+    .almanac-more { margin-top: 0; }
+}

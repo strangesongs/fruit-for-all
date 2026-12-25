@@ -15,6 +15,7 @@ import { TINY_MAX, MOBILE_MAX, getBottomChromePx } from './utils/breakpoints.js'
 import { familyOf, markSvg } from './utils/fruitFamilies.js';
 import { ripenessOf, buildViewSummary, lookForHints, MONTH_NAMES, distanceMiles } from './utils/pinSummary.js';
 import { areaFromYou, buildShelf, SEARCH_AREA_MI } from './utils/seasonShelf.js';
+import { nearbyFinds } from './utils/almanac.js';
 import { ALL_KINDS, buildKindShelf, kindsAmong, kindsFurther, passesFilter } from './utils/kindFilter.js';
 import { detectZoneFallback } from './utils/zoneFallback.js';
 import { popupPanDelta } from './utils/popupFit.js';
@@ -1202,6 +1203,8 @@ class Map extends Component {
                 kindsFurther: kindsFurther(real.filter(isMine), kinds, center, month),
                 authenticated: isAuthenticated(),
                 summary,
+                // The almanac: near the person (or searched area), whatever the map is showing
+                nearby: nearbyFinds(real.filter(isMine), this.state.shelfAnchor || center),
             },
         }));
     };

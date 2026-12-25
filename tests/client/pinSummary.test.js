@@ -105,10 +105,6 @@ describe('buildViewSummary', () => {
     assert.equal(s.ripe[0].note, 'splitting now');
     assert.equal(s.nearest.fruitType, 'pomegranate');
   });
-  test('almanac lists ripe kinds first and only kinds with data', () => {
-    assert.equal(s.almanac[0].fruitType, 'pomegranate');
-    assert.ok(!s.almanac.some((r) => r.fruitType === 'rosemary'));
-  });
   test('empty view', () => {
     const e = buildViewSummary([], center, 10);
     assert.equal(e.pinCount, 0);

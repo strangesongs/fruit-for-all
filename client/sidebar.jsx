@@ -12,6 +12,7 @@ import AuthForm from './components/AuthForm.jsx';
 import AddFind from './components/AddFind.jsx';
 import AccountSettings from './components/AccountSettings.jsx';
 import KindFilter from './components/KindFilter.jsx';
+import Almanac from './components/Almanac.jsx';
 import InstallLink from './components/InstallLink.jsx';
 import { ALL_KINDS, kindShelfText, passesFilter } from './utils/kindFilter.js';
 import { ADMIN_PATH, sidebarCountLabel } from './utils/adminView.js';
@@ -59,6 +60,9 @@ export default class Sidebar extends React.Component {
             kindsInView: [],
             kindsFurther: [],
             filterOpen: false,
+            // The almanac (components/Almanac.jsx), and the finds near the shelf's anchor it reads
+            almanacOpen: false,
+            nearby: { zone: null, finds: [] },
             
             // Sidebar collapse state — collapse on tiny screens by default for all users
             isCollapsed: initialTinyScreen,
@@ -88,7 +92,7 @@ export default class Sidebar extends React.Component {
             pinCount: 0,
             // What the map says is in view (utils/pinSummary.js buildViewSummary)
             summary: null,
-            // Standard-mobile bar tab: 'ripe' | 'almanac' | 'nearest'
+            // Standard-mobile bar tab: 'ripe' | 'nearest'
             barTab: 'ripe',
 
             // Season shelf (landing b2): what signed-out phones land on.
@@ -99,7 +103,6 @@ export default class Sidebar extends React.Component {
             shelfLost: false,    // nothing could tell where the person is
             loadState: { loading: true, trouble: false }, // from the map (ffa:load-state)
             shelfIndex: -1,      // the entry you're on (-1: none chosen yet)
-            shelfView: 'shelf',  // 'shelf' | 'almanac'
             shelfFolded: false,  // folded to the running head while a pin is open
             shelfIntro: readFirstVisit(),
 
@@ -272,6 +275,7 @@ export default class Sidebar extends React.Component {
             kindsFurther: Array.isArray(detail.kindsFurther) ? detail.kindsFurther : [],
             pinCount: Number.isFinite(detail.pinCount) ? detail.pinCount : 0,
             summary: detail.summary || null,
+            nearby: detail.nearby || { zone: null, finds: [] },
         });
     };
 
@@ -683,7 +687,7 @@ export default class Sidebar extends React.Component {
     };
 
     collapse = () => {
-        this.setState({ isCollapsed: true, isMobileBarOpen: false, shelfFolded: true, filterOpen: false, accountOpen: false });
+        this.setState({ isCollapsed: true, isMobileBarOpen: false, shelfFolded: true, filterOpen: false, accountOpen: false, almanacOpen: false });
     };
 
     handleNearestGoodBet = () => {
@@ -730,7 +734,6 @@ export default class Sidebar extends React.Component {
             isMobileBarOpen: false,
             isCollapsed: prev.isTinyScreen || prev.isCollapsed,
             shelfFolded: false,
-            shelfView: 'shelf',
         }));
         this.closeFilter();
         if (nearest) {
@@ -739,6 +742,34 @@ export default class Sidebar extends React.Component {
                 window.dispatchEvent(new CustomEvent('ffa:show-spot', { detail: nearest }));
             }));
         }
+    };
+
+    openAlmanac = () => {
+        if (this.props.onSidebarOpen) this.props.onSidebarOpen(); // closes any open popup
+        this.setState({ almanacOpen: true });
+    };
+
+    closeAlmanac = () => {
+        this.setState({ almanacOpen: false }, () => {
+            const opener = document.querySelector('[data-almanac-open]');
+            if (opener) opener.focus({ preventScroll: true });
+        });
+    };
+
+    // A kind in the almanac: open its nearest find (its card has the season and the way
+    // there). The fruit filter steps aside if it would hide it.
+    chooseAlmanacKind = (kind) => {
+        if (!passesFilter(kind, this.state.selectedFruitFilter)) this.applyFruitFilter(ALL_KINDS);
+        this.setState(prev => ({
+            almanacOpen: false,
+            isMobileBarOpen: false,
+            shelfFolded: true,
+            isCollapsed: prev.isTinyScreen || prev.isCollapsed,
+        }));
+        // Two frames on: the bar is back and its height (--bottom-chrome) is known.
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            window.dispatchEvent(new CustomEvent('ffa:fly-to', { detail: kind.nearest }));
+        }));
     };
 
     // The way into the filter; with one on, it names it and × shows every kind again.
@@ -761,7 +792,7 @@ export default class Sidebar extends React.Component {
         this.setState(prev => ({ isMobileBarOpen: !prev.isMobileBarOpen }));
     };
 
-    // ── Standard-mobile bar: month header + "in season / almanac / nearest" tabs ──
+    // ── Standard-mobile bar: month header + "in season / nearest" tabs, and the way to the almanac ──
 
     // The block-print loquat (utils/logo.js): a cluster when size >= 40, one fruit when smaller.
     // CSS on `className` sets the box; the svg fills it.
@@ -854,7 +885,7 @@ export default class Sidebar extends React.Component {
                 ) : (
                     <p className="bar-empty">{pinCount === 0 && loadState.trouble
                         ? 'what’s in season will show up here once the finds load.'
-                        : 'nothing in season in this view right now. try the almanac tab for what’s coming.'}</p>
+                        : 'nothing in season in this view right now. the almanac says what’s coming.'}</p>
                 )}
                 {pinCount > 0 && (
                     <p className="bar-note">
@@ -863,45 +894,6 @@ export default class Sidebar extends React.Component {
                             nearest good bet →
                         </button>
                     </p>
-                )}
-            </div>
-        );
-    }
-
-    renderAlmanacTab() {
-        const { summary } = this.state;
-        const rows = summary ? summary.almanac : [];
-        const monthIdx = new Date().getMonth();
-        const letters = ['j', 'f', 'm', 'a', 'm', 'j', 'j', 'a', 's', 'o', 'n', 'd'];
-        return (
-            <div className="bar-tabpanel" role="tabpanel" id="bar-panel-almanac" aria-labelledby="bar-tab-almanac">
-                {rows.length > 0 ? (
-                    <div className="almanac" role="table" aria-label="when finds in view are in season">
-                        <div className="almanac__row almanac__row--head" role="row">
-                            <span role="columnheader" className="almanac__label">
-                                {summary.zone ? `zone ${summary.zone}` : ''}
-                            </span>
-                            {letters.map((l, i) => (
-                                <span key={i} role="columnheader" className={`almanac__month${i === monthIdx ? ' is-now' : ''}`}>{l}</span>
-                            ))}
-                        </div>
-                        {rows.map(r => {
-                            const on = new Set(r.months);
-                            return (
-                                <div className="almanac__row" role="row" key={r.fruitType}>
-                                    <span role="rowheader" className="almanac__label" title={r.fruitType}>
-                                        {this.renderMark(r.family, 18, false)}<span className="almanac__name">{r.fruitType}</span>
-                                    </span>
-                                    {letters.map((_, i) => (
-                                        <span key={i} role="cell" className={`almanac__cell${on.has(i + 1) ? ' is-on' : ''}${i === monthIdx ? ' is-now' : ''}`} />
-                                    ))}
-                                </div>
-                            );
-                        })}
-                        <p className="almanac__legend"><i aria-hidden="true" /> in season · from finds in this view</p>
-                    </div>
-                ) : (
-                    <p className="bar-empty">pan to an area with finds to see its almanac.</p>
                 )}
             </div>
         );
@@ -941,10 +933,11 @@ export default class Sidebar extends React.Component {
 
     renderBarPanel() {
         const { barTab } = this.state;
-        const tabs = [['ripe', 'in season'], ['almanac', 'almanac'], ['nearest', 'nearest']];
+        const tabs = [['ripe', 'in season'], ['nearest', 'nearest']];
         return (
             <div className="bar-panel">
-                <div className="bar-tabs" role="tablist" aria-label="nearby finds">
+                <div className="bar-tabs">
+                <div className="bar-tablist" role="tablist" aria-label="nearby finds">
                     {tabs.map(([id, label]) => (
                         <button
                             key={id}
@@ -958,8 +951,9 @@ export default class Sidebar extends React.Component {
                         >{label}</button>
                     ))}
                 </div>
+                <button type="button" className="bar-tab bar-almanac" data-almanac-open onClick={this.openAlmanac}>the almanac →</button>
+                </div>
                 {barTab === 'ripe' && this.renderRipeTab()}
-                {barTab === 'almanac' && this.renderAlmanacTab()}
                 {barTab === 'nearest' && this.renderNearestTab()}
             </div>
         );
@@ -1104,7 +1098,7 @@ export default class Sidebar extends React.Component {
     }
 
     renderShelfBar() {
-        const { shelf, shelfView, shelfFolded, shelfIntro, shelfAnchor, shelfIndex } = this.state;
+        const { shelf, shelfFolded, shelfIntro, shelfAnchor, shelfIndex } = this.state;
         const startSignIn = () => this.setState({ guestAddAttempted: true, isLoginMode: true, showAbout: false, authError: '' });
         const showAbout = () => this.setState({ guestAddAttempted: true, showAbout: true });
         const entries = shelf ? shelf.entries : [];
@@ -1125,14 +1119,7 @@ export default class Sidebar extends React.Component {
                 </div>
                 {this.renderShelfOnly()}
 
-                {open && shelfView === 'almanac' && (
-                    <div className="shelf-almanac">
-                        {this.renderAlmanacTab()}
-                        <button type="button" className="shelf-head__link" onClick={() => this.setState({ shelfView: 'shelf' })}>← back to the shelf</button>
-                    </div>
-                )}
-
-                {open && shelfView === 'shelf' && (
+                {open && (
                     <>
                     {reach && shelf.tier !== 'walk' && (
                         <p className="shelf-reach">
@@ -1164,7 +1151,7 @@ export default class Sidebar extends React.Component {
                             : <li className="shelf-entry shelf-entry--empty">{this.renderShelfEmpty(startSignIn)}</li>}
                         {entries.length > 0 && !this.isFiltered() && (
                             <li className="shelf-entry shelf-entry--more">
-                                <button type="button" className="shelf-head__link" onClick={() => this.setState({ shelfView: 'almanac' })}>
+                                <button type="button" className="shelf-head__link" onClick={this.openAlmanac}>
                                     see everything in season →
                                 </button>
                             </li>
@@ -1175,7 +1162,7 @@ export default class Sidebar extends React.Component {
 
                 {open && (
                     <div className="shelf-foot">
-                        <button type="button" className="shelf-head__link" onClick={() => this.setState({ shelfView: 'almanac' })}>the almanac</button>
+                        <button type="button" className="shelf-head__link" data-almanac-open onClick={this.openAlmanac}>the almanac</button>
                         <span aria-hidden="true">·</span>
                         <button type="button" className="shelf-head__link" data-filter-open onClick={this.openFilter}>filter</button>
                         <span aria-hidden="true">·</span>
@@ -1308,9 +1295,9 @@ export default class Sidebar extends React.Component {
         };
     }
 
-    // Rendered by every layout: the add/edit flow, account settings and the fruit filter (while open), the notice line.
+    // Rendered by every layout: the add/edit flow, account settings, the fruit filter and the almanac (while open), the notice line.
     renderAddFruitPopup() {
-        const { addFind, accountOpen, notice, filterOpen, kindsInView, kindsFurther, selectedFruitFilter } = this.state;
+        const { addFind, accountOpen, notice, filterOpen, kindsInView, kindsFurther, selectedFruitFilter, almanacOpen } = this.state;
         return (
             <>
                 {addFind && (
@@ -1333,6 +1320,15 @@ export default class Sidebar extends React.Component {
                         isTiny={this.state.isTinyScreen}
                         onChoose={this.chooseFilter}
                         onClose={this.closeFilter}
+                    />
+                )}
+                {almanacOpen && !addFind && !this.isDesktop(this.state) && (
+                    <Almanac
+                        nearby={this.state.nearby}
+                        anchor={this.state.shelfAnchor}
+                        loadState={this.state.loadState}
+                        onChoose={this.chooseAlmanacKind}
+                        onClose={this.closeAlmanac}
                     />
                 )}
                 {notice && <p className="ffa-notice" role="status">{notice}</p>}
@@ -1380,7 +1376,10 @@ export default class Sidebar extends React.Component {
 
                     {!guestAddAttempted && !showAbout && (
                         <div className="mobile-panel-season">
-                            <p className="mobile-panel-month">{MONTH_NAMES[new Date().getMonth()]}</p>
+                            <div className="mobile-panel-month-row">
+                                <p className="mobile-panel-month">{MONTH_NAMES[new Date().getMonth()]}</p>
+                                <button type="button" className="shelf-head__link" data-almanac-open onClick={this.openAlmanac}>the almanac</button>
+                            </div>
                             <p className="mobile-panel-count">
                                 {pinCount > 0
                                     ? `${this.state.summary ? this.state.summary.ripeCount : 0} in season · ${pinCount} ${pinCount === 1 ? 'find' : 'finds'} in view`
