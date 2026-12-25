@@ -1,0 +1,35 @@
+/* "add to your home screen" in the phone and Jelly menus (components/InstallLink.jsx) */
+.install { margin: 0; text-align: left; }
+.install-link {
+    margin: 0;
+    padding: 0;
+    min-height: 44px;
+    background: none;
+    border: none;
+    font-family: var(--font);
+    font-size: 15px;
+    color: var(--fig);
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+.install-steps {
+    margin: 0 0 8px;
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.35;
+    color: var(--text);
+}
+.install-steps ol { margin: 0; padding: 0 0 0 20px; list-style: decimal; }
+.install-steps li { margin: 0 0 5px; padding: 0; }
+.install-steps p { margin: 4px 0 0; font-style: italic; }
+.install-steps__icon { vertical-align: -4px; }
+
+/* Signed in: under "signed in as … · sign out" (phones), above logout (Jelly) */
+.auth-bar .install,
+.mobile-panel > .install { text-align: center; }
+.auth-bar .install-link,
+.mobile-panel > .install .install-link { text-align: center; }
+.auth-bar .install-steps,
+.mobile-panel > .install .install-steps { text-align: left; }

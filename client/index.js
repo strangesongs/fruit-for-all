@@ -9,6 +9,7 @@ import ResetPassword from './ResetPassword.jsx';
 import { RESET_PATH, takeResetToken } from './utils/resetToken.js';
 import { registerServiceWorker } from './registerServiceWorker.js';
 import { MOBILE_QUERY } from './utils/breakpoints.js';
+import { watchInstallOffer } from './utils/install.js';
 import { isAdminPath } from './utils/adminView.js';
 
 const Map = React.lazy(() => import('./map.jsx'));
@@ -153,6 +154,7 @@ if (window.location.pathname === RESET_PATH) {
   root.render(<App />);
 }
 
+watchInstallOffer(window);
 registerServiceWorker();
 
 
