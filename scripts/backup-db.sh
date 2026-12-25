@@ -47,6 +47,12 @@ age --encrypt -r "$BACKUP_PUBLIC_KEY" -o /dev/null < /dev/null 2>/dev/null \
 # Only the scheme and host: the dashboard also shows the address with the bucket on the end.
 [[ "$R2_ENDPOINT" =~ ^https?://[^/]+ ]] || fail "R2_ENDPOINT should look like https://<account id>.r2.cloudflarestorage.com"
 R2_ENDPOINT=${BASH_REMATCH[0]}
+# Cloudflare shows three values on one page; their lengths tell them apart.
+if [[ "$R2_ENDPOINT" == *.r2.cloudflarestorage.com ]]; then
+  [[ "$AWS_ACCESS_KEY_ID" =~ ^[0-9a-f]{32}$ ]] || fail "R2_ACCESS_KEY_ID isn't an Access Key ID: those are 32 characters (0-9, a-f), and this has ${#AWS_ACCESS_KEY_ID}"
+  [[ "$AWS_SECRET_ACCESS_KEY" =~ ^[0-9a-f]{64}$ ]] || fail "R2_SECRET_ACCESS_KEY isn't a Secret Access Key: those are 64 characters (0-9, a-f), and this has ${#AWS_SECRET_ACCESS_KEY}"
+  [[ "$R2_ENDPOINT" =~ ^https://[0-9a-f]{32}(\.(eu|us|fedramp))?\.r2\.cloudflarestorage\.com$ ]] || fail "R2_ENDPOINT should be https://, the 32-character account id, then .r2.cloudflarestorage.com"
+fi
 
 work=$(mktemp -d)
 checker="ffa-backup-check-$$"
@@ -55,6 +61,27 @@ cleanup() {
   rm -rf "$work"
 }
 trap cleanup EXIT
+
+r2() { aws --endpoint-url "$R2_ENDPOINT" "$@" 2> "$work/r2.err"; }
+# Says why R2 said no. Only its error code is printed, never its message.
+r2_fail() {
+  local code
+  code=$(grep -oE 'An error occurred \([A-Za-z0-9]+\)' "$work/r2.err" | head -1 | sed -E 's/.*\((.*)\)/\1/' || true)
+  case "$code" in
+    NoSuchBucket) fail "there's no bucket called $BUCKET at R2_ENDPOINT ($code)" ;;
+    SignatureDoesNotMatch) fail "R2 knows R2_ACCESS_KEY_ID, but R2_SECRET_ACCESS_KEY doesn't belong to it ($code)" ;;
+    InvalidAccessKeyId|Unauthorized|401) fail "R2 doesn't know R2_ACCESS_KEY_ID: it's from another account than R2_ENDPOINT, or the token was deleted ($code)" ;;
+    AccessDenied|403) fail "the token is real but isn't allowed to do this: it needs Object Read & Write on $BUCKET, spelled the same, and R2_ENDPOINT must be the one shown for that bucket ($code)" ;;
+    '')
+      if grep -qE 'Could not connect|SSL|resolve' "$work/r2.err"; then
+        fail "couldn't reach R2_ENDPOINT; is the account id in it right?"
+      fi ;;
+  esac
+  fail "$1 (${code:-no error code})"
+}
+
+# Asked first, so a wrong value shows up in seconds.
+r2 s3api list-objects-v2 --bucket "$BUCKET" --prefix "$PREFIX/" --max-keys 1 > /dev/null || r2_fail "R2 wouldn't list the bucket"
 
 name="ffa-$(date -u +%Y-%m-%dT%H%M%SZ).dump.age"
 
@@ -93,15 +120,6 @@ age --encrypt -r "$BACKUP_PUBLIC_KEY" -o "$work/$name" "$work/db.dump" 2>/dev/nu
 rm -f "$work/db.dump"
 
 echo "4/5 saving to R2"
-r2() { aws --endpoint-url "$R2_ENDPOINT" "$@" 2> "$work/r2.err"; }
-r2_fail() {
-  case "$(cat "$work/r2.err")" in
-    *NoSuchBucket*) fail "there's no bucket called $BUCKET at R2_ENDPOINT" ;;
-    *AccessDenied*|*InvalidAccessKeyId*|*SignatureDoesNotMatch*|*Unauthorized*|*InvalidArgument*)
-      fail "R2 refused the key: check R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY, and that the token has Object Read & Write on $BUCKET" ;;
-    *) fail "$1" ;;
-  esac
-}
 r2 s3 cp --only-show-errors "$work/$name" "s3://$BUCKET/$PREFIX/$name" || r2_fail "the upload to R2 failed"
 r2 s3 cp --only-show-errors "s3://$BUCKET/$PREFIX/$name" "$work/back" || r2_fail "the backup couldn't be read back from R2"
 cmp -s "$work/$name" "$work/back" || fail "what R2 stored doesn't match what was sent"
