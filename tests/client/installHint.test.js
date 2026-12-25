@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { installWay, isHintDone, isRunningAsApp, markHintDone, noteVisit } from '../../client/utils/installHint.js';
+import { installWay, isHintDone, isRunningAsApp, markHintDone, mayShowAgain, noteShown, noteVisit } from '../../client/utils/installHint.js';
 
 function fakeStorage() {
     const m = new Map();
@@ -37,6 +37,18 @@ test('an answered hint stays answered', () => {
     assert.equal(isHintDone(s), false);
     markHintDone(s);
     assert.equal(isHintDone(s), true);
+});
+
+test('ignored: once a day, and gone after three days', () => {
+    const s = fakeStorage();
+    for (const d of [1, 2, 9]) {
+        assert.equal(mayShowAgain(s, new Date(2026, 11, d, 9)), true);
+        noteShown(s, new Date(2026, 11, d, 9));
+        assert.equal(mayShowAgain(s, new Date(2026, 11, d, 20)), false);
+    }
+    assert.equal(mayShowAgain(s, new Date(2026, 11, 20)), false);
+    assert.equal(mayShowAgain(broken), false);
+    assert.doesNotThrow(() => noteShown(broken));
 });
 
 test('isRunningAsApp: Safari’s flag, or the display mode', () => {

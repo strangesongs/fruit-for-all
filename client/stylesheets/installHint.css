@@ -1,4 +1,4 @@
-/* "keep this handy" (components/InstallHint.jsx): a dotted-box aside, top left beside
+/* "keep this on your home screen?" (components/InstallHint.jsx): a dotted-box aside, top left beside
    locate-me, where the connection note goes. Phones and the Jelly only. */
 .install-hint { display: none; }
 
@@ -13,7 +13,7 @@
         width: max-content;
         max-width: min(290px, calc(100vw - 88px)); /* clear of locate-me */
         box-sizing: border-box;
-        padding: 10px 14px 4px;
+        padding: 8px 14px 0;
         background: var(--paper);
         border: 2.5px dotted var(--text);
         box-shadow: 3px 3px 0 var(--citron);
@@ -21,6 +21,7 @@
         color: var(--text);
         text-align: left;
         outline: none;
+        animation: install-hint-in 0.4s ease-out both;
     }
     /* It's the least urgent thing on the map: anything else that needs the room goes first. */
     body.ffa-adding .install-hint,
@@ -36,7 +37,11 @@
     body:has(.install-hint--steps) .search-area-stamp { display: none; }
 }
 
+@keyframes install-hint-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .install-hint { animation: none; } }
+
 .install-hint__title { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.2; }
+.install-hint__ask { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.25; }
 .install-hint__body { margin: 2px 0 0; font-size: 15px; font-style: italic; line-height: 1.35; }
 .install-hint__steps {
     margin: 6px 0 0;
@@ -66,6 +71,7 @@
 @media (max-width: 360px) {
     .install-hint { left: 8px; padding: 7px 10px 0; max-width: calc(100vw - 80px); }
     .install-hint__title { font-size: 16px; }
+    .install-hint__ask { font-size: 15px; }
     .install-hint__body { font-size: 14px; }
     .install-hint__steps { font-size: 15px; padding-left: 18px; }
     .install-hint__actions { column-gap: 14px; }

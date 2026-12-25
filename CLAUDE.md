@@ -114,6 +114,7 @@ Rules:
 ## On the home screen (Dec 2026)
 
 - `client/components/InstallHint.jsx` (rendered by `App`, styles `installHint.css`; rules in `client/utils/installHint.js`, tested): a dotted-box hint that the site can go on the home screen. Phones and the Jelly only, and only for someone back on a later day (`ffa_visited`); once answered (`ffa_install_hint`), or once opened as an app, it never returns in that browser.
+- **Unobtrusive on purpose (owner's ask):** it waits for 4 s without a touch, leaves when the map is touched, shows once a day at most, and stops after 3 ignored days (`ffa_install_shown`).
 - Chrome, Edge and Samsung on Android: "add it" opens the browser's own question (`beforeinstallprompt`, held back on phones only). iPhone and Firefox on Android can't be asked, so "show me how" lists the menu steps. Browsers inside other apps get nothing.
 - It sits where the connection note goes and is the least urgent thing there: it hides for an open find, the note, locate-me's cards, "search this area", an open panel or bar, adding and filtering. **Anything new in that corner needs a line in `installHint.css`.**
 

@@ -30,7 +30,7 @@
 //     empty, and "try again" brings the finds back,
 //   - coming back on another day, on a phone: the home screen hint (iPhone: the steps;
 //     Android: the browser's own question) is on screen, clear of locate-me and the bar,
-//     steps aside for a find's popup, and never returns once answered; none on desktop,
+//     waits a moment, leaves when the map is touched, steps aside for a find's popup, and never returns once answered; none on desktop,
 //   - /admin: every section and no error on desktop, the one-line note on phones.
 //
 // Needs Chromium for Playwright (CI: `npx playwright install --with-deps chromium`).
@@ -361,20 +361,37 @@ async function checkInstallHint(browser, size, { iphone }) {
     await shot(page, size, step);
   };
 
+  const quiet = () => page.waitForTimeout(4200);   // QUIET_MS
+  const anotherDay = () => page.evaluate(() => localStorage.removeItem('ffa_install_shown'));
+
   await visit();
+  await quiet();
   check(where, !(await shown()), 'shows on a first visit');
   await page.evaluate(() => localStorage.setItem('ffa_visited', '2026-1-1'));
   const held = await visit();
   if (!phone) {
+    await quiet();
     check(where, !(await shown()), 'shows on desktop');
     check(where, held !== true, 'takes over the browser\'s own offer on desktop');
   } else {
+    check(where, !(await shown()), 'shows straight away');
+    await quiet();
     check(where, await shown(), 'missing on a second day');
     await placed(iphone ? 'home-screen-iphone' : 'home-screen-android');
+    const box = (await measure(page, [hint])).boxes[hint];
+    if (box) await page.mouse.click(size.width - 30, box.bottom + 20);   // the map just below it
+    check(where, !(await shown()), 'stays after the map was touched');
+    await visit();
+    await quiet();
+    check(where, !(await shown()), 'shows twice in a day');
+
+    await anotherDay();
     await visit(`/find/${await firstFindId(page)}`);
     await page.waitForSelector('.leaflet-popup-content-wrapper', { timeout: 10000 }).catch(() => {});
+    await quiet();
     check(where, !(await shown()), 'stays up over an open find');
     await visit();
+    await quiet();
     const button = `${hint} .install-hint__link`;
     check(where, await tappable(page, button), 'its button is covered');
     await tap(page, where, button);
@@ -385,7 +402,9 @@ async function checkInstallHint(browser, size, { iphone }) {
       check(where, await page.evaluate(() => window.__prompted) === 1, '"add it" should ask the browser once');
     }
     check(where, !(await shown()), 'stays after it was answered');
+    await anotherDay();
     await visit();
+    await quiet();
     check(where, !(await shown()), 'comes back after it was answered');
   }
   noErrors(where, errors);

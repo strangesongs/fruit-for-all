@@ -3,10 +3,15 @@
 //
 // Only people coming back see it: someone who opens the site on a second day. Once they've
 // answered (added it, read the steps, or "no thanks") it never comes back in that browser.
+// Ignoring it works too: once a day at most, and not at all after MAX_DAYS_SHOWN days.
 import { isAppleMobile } from './geolocation.js';
 
 export const VISITED_KEY = 'ffa_visited';        // the day of the first visit, then 'back'
 export const HINT_DONE_KEY = 'ffa_install_hint'; // '1' once answered, or opened as an app
+
+export const SHOWN_KEY = 'ffa_install_shown';     // '<how many days>:<the last one>'
+export const MAX_DAYS_SHOWN = 3;
+export const QUIET_MS = 4000;                    // it waits for this long without a touch
 
 const dayOf = (now) => `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
 
@@ -29,6 +34,25 @@ export function noteVisit(storage, now = new Date(), seenBefore = false) {
 
 export function isHintDone(storage) {
     try { return storage.getItem(HINT_DONE_KEY) === '1'; } catch (e) { return true; }
+}
+
+function readShown(storage) {
+    const [days, last] = String(storage.getItem(SHOWN_KEY) || '').split(':');
+    return { days: Number(days) || 0, last: last || '' };
+}
+
+// Not already shown today, and not already ignored on enough days.
+export function mayShowAgain(storage, now = new Date()) {
+    try {
+        const { days, last } = readShown(storage);
+        return days < MAX_DAYS_SHOWN && last !== dayOf(now);
+    } catch (e) {
+        return false;
+    }
+}
+
+export function noteShown(storage, now = new Date()) {
+    try { storage.setItem(SHOWN_KEY, `${readShown(storage).days + 1}:${dayOf(now)}`); } catch (e) { /* private mode */ }
 }
 
 export function markHintDone(storage) {

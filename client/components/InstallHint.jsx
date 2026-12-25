@@ -2,7 +2,7 @@ import React from 'react';
 import '../stylesheets/installHint.css';
 import { MOBILE_QUERY } from '../utils/breakpoints.js';
 import { isAuthenticated } from '../utils/auth.js';
-import { installWay, isHintDone, isRunningAsApp, markHintDone, noteVisit } from '../utils/installHint.js';
+import { QUIET_MS, installWay, isHintDone, isRunningAsApp, markHintDone, mayShowAgain, noteShown, noteVisit } from '../utils/installHint.js';
 
 // The share button as iPhones draw it: a box with an arrow out of the top.
 const ShareIcon = () => (
@@ -25,11 +25,13 @@ export default class InstallHint extends React.Component {
         if (asApp) markHintDone(storage);
         const back = noteVisit(storage, new Date(), seenBefore);
         this.state = {
-            wanted: back && !asApp && !isHintDone(storage),
+            wanted: back && !asApp && !isHintDone(storage) && mayShowAgain(storage),
+            quiet: false,   // nobody has touched the screen for a moment
             hasPrompt: false,
             showSteps: false,
         };
         this.promptEvent = null;
+        this.noted = false;
         this.stepsRef = React.createRef();
     }
 
@@ -41,17 +43,46 @@ export default class InstallHint extends React.Component {
     componentDidMount() {
         window.addEventListener('beforeinstallprompt', this.handleCanInstall);
         window.addEventListener('appinstalled', this.finish);
+        if (this.state.wanted) {
+            window.addEventListener('pointerdown', this.handleTouch, true);
+            this.waitForQuiet();
+        }
     }
 
     componentDidUpdate(prevProps, prevState) {
         // "show me how" is gone once tapped: move focus to what replaced it.
         if (this.state.showSteps && !prevState.showSteps && this.stepsRef.current) this.stepsRef.current.focus();
+        if (!this.noted && this.isOnScreen()) {
+            this.noted = true;
+            noteShown(this.storage());
+        }
     }
 
     componentWillUnmount() {
         window.removeEventListener('beforeinstallprompt', this.handleCanInstall);
         window.removeEventListener('appinstalled', this.finish);
+        window.removeEventListener('pointerdown', this.handleTouch, true);
+        clearTimeout(this.quietTimer);
     }
+
+    // False while it waits, and while installHint.css hides it for something more urgent.
+    isOnScreen() {
+        const el = this.stepsRef.current;
+        return !!el && el.getClientRects().length > 0;
+    }
+
+    waitForQuiet() {
+        clearTimeout(this.quietTimer);
+        this.quietTimer = setTimeout(() => this.setState({ quiet: true }), QUIET_MS);
+    }
+
+    // Before it shows: they're busy, wait again. Once it's up, touching the map means
+    // "not now": it leaves until another day (but not while they're following the steps).
+    handleTouch = (event) => {
+        if (!this.state.quiet) { this.waitForQuiet(); return; }
+        if (this.state.showSteps || !this.isOnScreen()) return;
+        if (event.target.closest && event.target.closest('.leaflet-container')) this.setState({ wanted: false });
+    };
 
     handleCanInstall = (event) => {
         // Desktop has no hint, so the browser keeps its own offer there.
@@ -76,6 +107,7 @@ export default class InstallHint extends React.Component {
     renderSteps(way) {
         return (
             <>
+                <p className="install-hint__title">add to home screen</p>
                 <ol className="install-hint__steps">
                     {way === 'iphone' ? (
                         <>
@@ -99,8 +131,8 @@ export default class InstallHint extends React.Component {
     }
 
     render() {
-        const { wanted, hasPrompt, showSteps } = this.state;
-        if (!wanted) return null;
+        const { wanted, quiet, hasPrompt, showSteps } = this.state;
+        if (!wanted || !quiet) return null;
         const way = installWay({
             userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints, hasPrompt,
         });
@@ -108,10 +140,9 @@ export default class InstallHint extends React.Component {
         return (
             <aside className={`install-hint${showSteps ? ' install-hint--steps' : ''}`} aria-label="add to your home screen"
                 ref={this.stepsRef} tabIndex={-1}>
-                <p className="install-hint__title">{showSteps ? 'add to home screen' : 'keep this handy'}</p>
                 {showSteps && way !== 'prompt' ? this.renderSteps(way) : (
                     <>
-                        <p className="install-hint__body">put the map on your home screen, like an app.</p>
+                        <p className="install-hint__ask">keep this on your home screen?</p>
                         <div className="install-hint__actions">
                             {way === 'prompt'
                                 ? <button type="button" className="install-hint__link" onClick={this.install}>add it</button>
