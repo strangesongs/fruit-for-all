@@ -15,7 +15,7 @@ npm test         # node --test tests/server/*.test.js tests/client/*.test.js
 
 - **Trying a branch on a phone without production:** `npm run build && npm run preview` serves `dist/` on :4173 with a fake in-memory API (`scripts/preview-server.mjs`): any username signs in (`admin…` = admin), sample finds appear near you, the real validation runs, nothing reaches a database. iPhone Safari only shares location over https: tunnel it (`cloudflared tunnel --url http://localhost:4173`). Tiles go through the preview server: Stadia with `STADIA_API_KEY` from `.env`, else OpenStreetMap's tiles (it logs Stadia's status once if the key is refused).
 
-- **Width matrix:** `npm run build && npm run test:widths` (`scripts/width-matrix.mjs`; `-- --out dir/` keeps screenshots) drives the built app in headless Chromium at 240×427, 375×667, 393×852 and 1280×800 against the preview server: the right layout tree signed out and in, no sideways scroll, no console errors, a find's popup (`/find/<id>`) on screen, above the bar and clear of the map controls, the add-a-find card on screen, the Jelly panel, the fruit filter (signed out and in), the almanac (shelf and signed-in tab), your own find's delete question, and `/admin` (the note below 768). `-- --only 240` runs one width (with its own `PREVIEW_PORT`, several can run at once). CI runs it after the build and keeps the screenshots as the `width-shots` artifact. Locally it needs Chromium for Playwright (`npx playwright install chromium`).
+- **Width matrix:** `npm run build && npm run test:widths` (`scripts/width-matrix.mjs`; `-- --out dir/` keeps screenshots) drives the built app in headless Chromium at 240×427, 375×667, 393×852 and 1280×800 against the preview server: the right layout tree signed out and in, no sideways scroll, no console errors, a find's popup (`/find/<id>`) on screen, above the bar and clear of the map controls, the add-a-find card on screen, the Jelly panel, the fruit filter (signed out and in), the almanac (shelf and signed-in tab), your own find's delete question, and `/admin` (the note below 768), and finds that can't load (the note, no false "nothing here", "try again"). `-- --only 240` runs one width (with its own `PREVIEW_PORT`, several can run at once). CI runs it after the build and keeps the screenshots as the `width-shots` artifact. Locally it needs Chromium for Playwright (`npx playwright install chromium`).
 - The pre-commit hook (husky) runs `npm test`. CI runs tests, a build, the width matrix, and `npm audit` (warn only).
 - Node 22 (pinned: `.nvmrc`, `engines`, CI). ESM throughout (`"type": "module"`).
 - **Do not "simplify" the `NODE_ENV` quoting in package.json** (`\\\"production\\\"`). esbuild needs a JS string literal; without it React crashes with `development is not defined`.
@@ -48,7 +48,7 @@ client/map.jsx                Leaflet map, pin loading/merging, clustering, popu
 client/components/            AddFind.jsx (add / edit a find: locate → place → details → kinds; see below), KindFilter.jsx (the fruit filter; see below), PinPopup.jsx (catalog-entry popup), AuthForm.jsx (sign in / register / forgot password for all three layouts; `variant` = bar | panel | desktop, state stays in Sidebar), SeasonStrip.jsx (now unused), AdminPage.jsx (the command center, /admin; styles admin.css); AddFruitPopup/MapControls are EMPTY placeholders
 client/utils/                 auth, cache, network (fetchWithRetry), clustering, fruitList (+ FRUIT_ALIASES), kindSearch, kindFilter (the fruit filter), findPlacement (nudge range, shared with server), fruitSeasons, fruitFamilies (marks), pinSummary (ripeness, view summary), zoneFallback (shared with server), breakpoints, …
 client/stylesheets/           sidebar.css (tokens + every non-map layout), map.css (Leaflet overrides, controls, popups)
-client/sw.js                  service worker (production only): network-first navigations, cache-first static assets
+client/sw.js                  service worker (production only): network-first navigations (saved app after 4 s), cache-first static assets; the build fills in BUILD_FILES
 ```
 
 `client/utils/fruitList.js` is imported by the **server** too (it's the allow-list for `fruitType`). Keep it dependency-free.
@@ -100,6 +100,14 @@ Rules:
 - The address bar follows the open popup (`syncFindUrl`, `history.replaceState`, keeps any query string), and so does the tab title.
 - Popup: "share" (system share sheet, else copy the link, else show it) for everyone; "report a problem" for anyone who can't edit the find. Reasons in `REPORT_REASONS` (gone, private property, unsafe, a different plant, something else + note). `POST /api/pins/:id/report`: once per find per IP per day, stored on the pin (`reports`, `reportCount`; never returned to browsers), emailed to `ADMIN_EMAIL`; the find stays up.
 - `getPinById` throws `PinsQueryError` on a database failure (it used to return null, i.e. "no such find").
+
+## Offline, slow, or finds that don't load (Dec 2026)
+
+- One dotted-box note on the map (`client/components/ConnectionNote.jsx`, own stylesheet; words in `client/utils/connection.js`, tested): offline · couldn't load (your connection / very slow / our end) with "try again" · slow (a load running > 5 s). Desktop: bottom middle; phones and the Jelly: top left beside locate-me, hidden while a popup is open and while adding a find (the form has its own errors).
+- State lives in the map: `failure`, `online`, `slow`, `retrying`. Every finds request goes through `createRequestController`/`finishRequest` (the slow clock) and ends in `loadWorked` or `loadFailed` (`'area'` = around you, `'view'` = the viewport). **A failure never empties the map, and is never shown as an empty area.** `retryLoad` (the button, or the browser's `online` event) loads only what failed, and reopens a `/find/<id>` link that couldn't open.
+- The map tells the sidebar with `ffa:load-state` `{ loading, trouble }`, so the shelf, bar and Jelly panel don't say "nothing logged" when finds didn't load (`emptyViewLine`).
+- The map chunk failing to download → `client/components/MapBoundary.jsx` (same note; trying again reloads the page).
+- Service worker: `scripts/build-html.mjs` writes the build's hashed files into `dist/sw.js`, so the app opens offline after one visit. API answers and tiles are still never cached: offline shows only finds already loaded.
 
 ## The admin command center (Oct 2026, in progress)
 

@@ -22,6 +22,9 @@
 //     only its finds and says so, and "every kind" can be had back; signed in, with more
 //     kinds in view than SEARCH_ABOVE, its search finds a kind by another name,
 //   - your own find, "delete": the question's buttons are on the card and tappable,
+//   - finds that can't load (no connection, then our server down; signed out and in): the
+//     note is on screen, clear of locate-me and the bar, nothing claims the area is
+//     empty, and "try again" brings the finds back,
 //   - /admin: every section and no error on desktop, the one-line note on phones.
 //
 // Needs Chromium for Playwright (CI: `npx playwright install --with-deps chromium`).
@@ -279,6 +282,46 @@ async function checkFilter(page, size, where, { signedIn }) {
   if (signedIn && size.width <= 768 && size.name !== 'jelly') await tap(page, where, '.auth-bar .bar-handle');
 }
 
+// Finds that can't load: say so, never "nothing here", and recover on "try again".
+async function checkTrouble(browser, size, user) {
+  const { context, page, errors } = await newPage(browser, size);
+  const where = `${size.width}×${size.height} finds can't load, ${user ? 'signed in' : 'signed out'}`;
+  await page.goto(BASE + '/');
+  if (user) await signIn(page, user);
+  await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('ffa_cache_')).forEach((k) => localStorage.removeItem(k)));
+  const pinsUrl = /\/api\/(pins|locate)/;
+  const fail = user
+    ? (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{"success":false}' })
+    : (r) => r.abort('internetdisconnected');
+  await page.route(pinsUrl, fail);
+  await page.reload();
+  const note = '.connection-note';
+  await page.waitForSelector(`${note} button:not([disabled])`, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  const m = await measure(page, [note, ...CONTROLS]);
+  inside(where, 'the note', m.boxes[note], m, { bottomInset: size.width <= 360 ? 0 : m.chrome });
+  for (const c of CONTROLS) {
+    const b = m.boxes[c];
+    if (m.boxes[note] && b && b.shown) check(where, !overlaps(m.boxes[note], b), `the note sits on ${c}`);
+  }
+  noOverflow(where, m);
+  const text = await page.evaluate(() => document.body.innerText);
+  check(where, !/nothing (in season )?logged|no pins yet/.test(text), 'claims there is nothing here');
+  check(where, (user ? /our end/ : /your connection/).test(text), 'the note gives the wrong reason');
+  await shot(page, size, user ? 'server-down' : 'no-connection');
+
+  await page.unroute(pinsUrl, fail);
+  check(where, await tappable(page, `${note} button`), '"try again" is covered');
+  if (await tap(page, where, `${note} button`)) {
+    await page.waitForSelector(note, { state: 'detached', timeout: 8000 }).catch(() => {});
+    check(where, !(await page.$(note)), 'the note stays after the finds load');
+    const pins = await page.$$eval('.leaflet-marker-icon', (els) => els.length);
+    check(where, pins > 0, 'no finds after "try again"');
+  }
+  errors.length = 0;   // the browser logs every failed request here, as it should
+  await context.close();
+}
+
 async function runSize(browser, size) {
   const tag = `${size.width}×${size.height}`;
 
@@ -425,7 +468,11 @@ async function runSize(browser, size) {
     await context.close();
   }
 
-  // 5. The command center.
+  // 5. No connection, then our server down.
+  await checkTrouble(browser, size, null);
+  await checkTrouble(browser, size, 'widths');
+
+  // 6. The command center.
   {
     const { context, page, errors } = await newPage(browser, size);
     const where = `${tag} /admin`;

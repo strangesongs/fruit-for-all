@@ -5,6 +5,7 @@ import { API_BASE } from './utils/config.js';
 import { getTinyScreenGuestAuthState } from './utils/sidebarState.js';
 import { familyLabel, markSvg } from './utils/fruitFamilies.js';
 import { formatMiles, MONTH_NAMES, lookForHints } from './utils/pinSummary.js';
+import { emptyViewLine } from './utils/connection.js';
 import { settledShelfEntry, shelfHeadText, shelfReachText } from './utils/seasonShelf.js';
 import { fetchWithRetry } from './utils/network.js';
 import AuthForm from './components/AuthForm.jsx';
@@ -91,6 +92,7 @@ export default class Sidebar extends React.Component {
             shelf: null,
             shelfAnchor: { kind: 'none', city: null },
             shelfLoading: true,
+            loadState: { loading: true, trouble: false }, // from the map (ffa:load-state)
             shelfIndex: -1,      // the entry you're on (-1: none chosen yet)
             shelfView: 'shelf',  // 'shelf' | 'almanac'
             shelfFolded: false,  // folded to the running head while a pin is open
@@ -150,6 +152,7 @@ export default class Sidebar extends React.Component {
         }
         window.addEventListener('ffa:pins-summary', this.handlePinSummaryEvent);
         window.addEventListener('ffa:shelf', this.handleShelfEvent);
+        window.addEventListener('ffa:load-state', this.handleLoadState);
         try { localStorage.setItem(GUEST_BAR_SEEN_KEY, '1'); } catch { /* private mode */ }
         window.addEventListener('ffa:add-find', this.handleAddFindRequest);
         window.addEventListener('ffa:edit-find', this.handleEditFindRequest);
@@ -203,6 +206,7 @@ export default class Sidebar extends React.Component {
         this.setBottomBarRef(null);
         window.removeEventListener('ffa:pins-summary', this.handlePinSummaryEvent);
         window.removeEventListener('ffa:shelf', this.handleShelfEvent);
+        window.removeEventListener('ffa:load-state', this.handleLoadState);
         this.abortAllRequests();
         if (typeof window !== 'undefined') {
             window.removeEventListener('resize', this.syncResponsiveMode);
@@ -264,6 +268,11 @@ export default class Sidebar extends React.Component {
             pinCount: Number.isFinite(detail.pinCount) ? detail.pinCount : 0,
             summary: detail.summary || null,
         });
+    };
+
+    handleLoadState = (event) => {
+        const { loading, trouble } = event?.detail || {};
+        this.setState({ loadState: { loading: !!loading, trouble: !!trouble } });
     };
 
     handleShelfEvent = (event) => {
@@ -773,10 +782,12 @@ export default class Sidebar extends React.Component {
         const { summary, pinCount } = this.state;
         const month = MONTH_NAMES[new Date().getMonth()];
         const ripe = summary ? summary.ripeCount : 0;
+        const { loadState } = this.state;
+        const empty = emptyViewLine(loadState);
         const finds = `${pinCount} ${pinCount === 1 ? 'find' : 'finds'} in view`;
-        const sub = this.isFiltered() ? `only ${this.state.selectedFruitFilter} · ${finds}` : pinCount > 0
-            ? `${ripe} in season · ${finds}`
-            : 'nothing logged in view yet';
+        const sub = this.isFiltered()
+            ? `only ${this.state.selectedFruitFilter} · ${pinCount === 0 && (loadState.trouble || loadState.loading) ? empty : finds}`
+            : pinCount > 0 ? `${ripe} in season · ${finds}` : empty;
         return (
             <div className="guest-bar-body">
                 {this.renderLogo(32, 'guest-bar-icon', 'fruit for all')}
@@ -790,7 +801,7 @@ export default class Sidebar extends React.Component {
     }
 
     renderRipeTab() {
-        const { summary, pinCount, authenticated } = this.state;
+        const { summary, pinCount, authenticated, loadState } = this.state;
         const ripe = summary ? summary.ripe : [];
         return (
             <div className="bar-tabpanel" role="tabpanel" id="bar-panel-ripe" aria-labelledby="bar-tab-ripe">
@@ -818,7 +829,9 @@ export default class Sidebar extends React.Component {
                         ))}
                     </ul>
                 ) : (
-                    <p className="bar-empty">nothing in season in this view right now. try the almanac tab for what's coming.</p>
+                    <p className="bar-empty">{pinCount === 0 && loadState.trouble
+                        ? 'what’s in season will show up here once the finds load.'
+                        : 'nothing in season in this view right now. try the almanac tab for what’s coming.'}</p>
                 )}
                 {pinCount > 0 && (
                     <p className="bar-note">
@@ -872,7 +885,7 @@ export default class Sidebar extends React.Component {
     }
 
     renderNearestTab() {
-        const { summary, authenticated } = this.state;
+        const { summary, pinCount, authenticated, loadState } = this.state;
         const n = summary ? summary.nearest : null;
         return (
             <div className="bar-tabpanel" role="tabpanel" id="bar-panel-nearest" aria-labelledby="bar-tab-nearest">
@@ -895,7 +908,9 @@ export default class Sidebar extends React.Component {
                         </button>
                     </div>
                 ) : (
-                    <p className="bar-empty">nothing in season in this view yet. zoom out, or add the first find.</p>
+                    <p className="bar-empty">{pinCount === 0 && loadState.trouble
+                        ? 'the nearest find will show up here once the finds load.'
+                        : 'nothing in season in this view yet. zoom out, or add the first find.'}</p>
                 )}
             </div>
         );
@@ -1010,8 +1025,11 @@ export default class Sidebar extends React.Component {
 
     // What the shelf says when it has no entries to show.
     renderShelfEmpty(addFind) {
-        const { shelf, shelfLoading, summary } = this.state;
+        const { shelf, shelfLoading, summary, pinCount, loadState } = this.state;
         const month = new Date().getMonth() + 1;
+        if (pinCount === 0 && loadState.trouble) {
+            return <p className="shelf-empty">what's in season near you will show up here once the finds load.</p>;
+        }
         if (!shelf || shelf.tier === 'nowhere' || (shelfLoading && (!shelf.entries || !shelf.entries.length))) {
             return <p className="shelf-empty">{this.isFiltered() ? `looking for ${this.state.selectedFruitFilter} near you…` : 'looking for what\'s in season near you…'}</p>;
         }
@@ -1272,6 +1290,7 @@ export default class Sidebar extends React.Component {
                         kinds={kindsInView}
                         further={kindsFurther}
                         selected={selectedFruitFilter}
+                        loadState={this.state.loadState}
                         isTiny={this.state.isTinyScreen}
                         onChoose={this.chooseFilter}
                         onClose={this.closeFilter}
@@ -1326,7 +1345,7 @@ export default class Sidebar extends React.Component {
                             <p className="mobile-panel-count">
                                 {pinCount > 0
                                     ? `${this.state.summary ? this.state.summary.ripeCount : 0} in season · ${pinCount} ${pinCount === 1 ? 'find' : 'finds'} in view`
-                                    : 'nothing logged in view yet'}
+                                    : emptyViewLine(this.state.loadState)}
                             </p>
                         </div>
                     )}

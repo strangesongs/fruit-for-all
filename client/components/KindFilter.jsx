@@ -40,6 +40,14 @@ export default class KindFilter extends React.Component {
         this.props.onClose();
     };
 
+    // Never "nothing here" when the truth is "couldn't look" (utils/connection.js).
+    emptyText() {
+        const { loading, trouble } = this.props.loadState;
+        if (trouble) return 'the kinds will show up here once the finds load.';
+        if (loading) return 'loading finds…';
+        return 'nothing logged around here yet. move the map and look again.';
+    }
+
     renderRow(kind) {
         const { fruitType, family, count, ripe, alias, distanceMi } = kind;
         const away = Number.isFinite(distanceMi);
@@ -116,7 +124,7 @@ export default class KindFilter extends React.Component {
                                     aria-pressed={all} onClick={() => onChoose(ALL_KINDS)}>
                                     <span className="add-find-option__name">every kind</span>
                                 </button>
-                                {none && <p className="add-find-none">nothing logged around here yet. move the map and look again.</p>}
+                                {none && <p className="add-find-none">{this.emptyText()}</p>}
                                 {this.renderGroup('in season now', kinds.filter((k) => k.ripe))}
                                 {this.renderGroup('not in season now, or it varies', kinds.filter((k) => !k.ripe))}
                                 {this.renderGroup('further away', further)}
