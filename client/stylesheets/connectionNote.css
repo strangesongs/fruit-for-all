@@ -17,8 +17,8 @@
     color: var(--text);
     text-align: left;
 }
-.connection-note__title { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.2; }
-.connection-note__body { margin: 2px 0 0; font-size: 15px; font-style: italic; line-height: 1.35; }
+.connection-note__title { margin: 0; font-size: var(--size-name); font-weight: 700; line-height: 1.2; }
+.connection-note__body { margin: 2px 0 0; font-size: var(--size-text); font-style: italic; line-height: 1.35; }
 .connection-note__retry {
     margin: 0;
     padding: 0;
@@ -26,7 +26,7 @@
     background: none;
     border: none;
     font-family: var(--font);
-    font-size: 16px;
+    font-size: var(--size-text);
     color: var(--fig);
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -52,6 +52,5 @@
 
 @media (max-width: 360px) {
     .connection-note { left: 8px; padding: 7px 10px; max-width: calc(100vw - 80px); }
-    .connection-note__title { font-size: 16px; }
-    .connection-note__body { font-size: 14px; }
+    .connection-note__title { font-size: var(--size-text); }
 }

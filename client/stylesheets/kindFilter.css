@@ -27,14 +27,14 @@ body.ffa-adding .filter-chip {
     border: none;
     color: var(--text);
     font-family: var(--font);
-    font-size: 26px;
+    font-size: 26px; /* a mark, not text */
     line-height: 1;
     cursor: pointer;
 }
 .kind-filter-count {
     flex: 0 0 auto;
     font-family: var(--font-sans);
-    font-size: 13px;
+    font-size: var(--size-small);
     font-weight: 400;
     color: var(--text-muted);
 }
@@ -60,7 +60,7 @@ body.ffa-adding .filter-chip {
     border: 1.5px solid var(--text);
     border-radius: 2px;
     font-family: var(--font);
-    font-size: 15px;
+    font-size: var(--size-text);
     cursor: pointer;
 }
 .filter-open__btn {
@@ -71,7 +71,7 @@ body.ffa-adding .filter-chip {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.filter-open__clear { flex: 0 0 40px; padding: 0; border-left: none; font-size: 20px; line-height: 1; }
+.filter-open__clear { flex: 0 0 40px; padding: 0; border-left: none; font-size: 20px; /* a mark, not text */ line-height: 1; }
 .filter-open.is-on .filter-open__btn,
 .filter-open.is-on .filter-open__clear { border-color: var(--fig); color: var(--fig); }
 .filter-open.is-on .filter-open__btn { font-weight: 600; }
@@ -89,13 +89,13 @@ body.ffa-adding .filter-chip {
     gap: 0 8px;
     margin: 10px 16px 0;
     font-family: var(--font-sans);
-    font-size: 13px;
+    font-size: var(--size-small);
     color: var(--text-muted);
 }
 .shelf-only strong { color: var(--text); font-weight: 600; }
 .shelf-only .shelf-head__link { min-height: 28px; }
 .shelf--folded .shelf-only { margin-top: 0; padding-bottom: 4px; }
-.shelf-strip .shelf-only { margin: 6px 0 0; font-size: 12px; }
+.shelf-strip .shelf-only { margin: 6px 0 0; font-size: var(--size-small); }
 .shelf-strip.shelf--folded .shelf-only { margin-top: 0; padding-bottom: 0; }
 
 /* Jelly, signed in, panel closed: the only sign that finds are hidden */
@@ -108,4 +108,4 @@ body.ffa-adding .filter-chip {
     max-width: calc(100vw - 90px);
 }
 .filter-chip .filter-open__btn,
-.filter-chip .filter-open__clear { min-height: 36px; font-size: 14px; }
+.filter-chip .filter-open__clear { min-height: 36px; font-size: var(--size-small); }
