@@ -7,6 +7,7 @@ import crypto from 'crypto';
 import { Resend } from 'resend';
 import { logEmailResult } from '../utils/email.js';
 import { createIpLocator, EMPTY_LOCATION } from '../utils/ipLocate.js';
+import { placeNameAt } from '../utils/placeNames.js';
 import { FRUIT_LIST } from '../../client/utils/fruitList.js';
 import { appUrl as emailBaseUrl } from '../utils/appUrl.js';
 import { NUDGE_LIMIT_M, withinNudge } from '../../client/utils/findPlacement.js';
@@ -97,6 +98,23 @@ export const getIpLocation = async (req, res) => {
     return res.json(location);
   } catch (e) {
     return res.json(EMPTY_LOCATION);
+  }
+};
+
+// GET /api/place?lat=…&lng=… (public): what to call a searched area, or null.
+// Answered from a table in the repo; the spot isn't stored or passed on.
+export const getPlaceName = async (req, res) => {
+  try {
+    const { lat, lng } = req.query;
+    const at = [lat, lng].map((v) => (typeof v === 'string' && v.trim() ? Number(v) : NaN));
+    if (!(Math.abs(at[0]) <= 90 && Math.abs(at[1]) <= 180)) {
+      return res.status(400).json({ success: false, message: 'lat and lng are required' });
+    }
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    return res.json({ success: true, name: placeNameAt(at[0], at[1]) });
+  } catch (error) {
+    console.error('Error in getPlaceName controller:', error);
+    return res.status(500).json({ success: false, message: 'Internal server error' });
   }
 };
 

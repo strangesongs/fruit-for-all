@@ -113,3 +113,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## license
 
 GPL-3.0 — see [LICENSE](LICENSE). Forks must remain open source.
+
+Place names in `server/data/place-names.csv` are © OpenStreetMap contributors (via Overture Maps), under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
