@@ -5,6 +5,8 @@ import { getCache, setCache, clearCache, clearCachesByPrefix, buildPinsCacheKey 
 import { clusterPins } from './utils/clustering.js';
 import { API_BASE } from './utils/config.js';
 import { fetchWithRetry } from './utils/network.js';
+import { connectionNote, failureKind, isOnline, LoadError, SLOW_AFTER_MS } from './utils/connection.js';
+import ConnectionNote from './components/ConnectionNote.jsx';
 import { isOlderThanMonths } from './utils/timeAgo.js';
 import { TINY_MAX, MOBILE_MAX, getBottomChromePx } from './utils/breakpoints.js';
 import { familyOf, markSvg } from './utils/fruitFamilies.js';
@@ -480,7 +482,10 @@ class Map extends Component {
         this.state = {
             pins: [], // Pins from database
             loading: true,
-            error: null,
+            failure: null,       // why the last load of finds failed (utils/connection.js), or null
+            online: isOnline(),
+            slow: false,         // a load has been running for a while
+            retrying: false,     // "try again" was pressed and hasn't ended yet
             showMyPinsOnly: false,
             etag: null, // Store ETag for conditional requests
             zoom: 13, // Current zoom level
@@ -515,8 +520,13 @@ class Map extends Component {
         // After a pin changes, skip the browser's HTTP cache for a while: pin lists are
         // served with max-age, so a revisited view could otherwise show the old list.
         this._skipHttpCacheUntil = 0;
+        this._slowTimer = null;
+        // What to load again when the connection is back: the area around you, and the view.
+        this._retryArea = false;
+        this._retryView = false;
         this._viewBounds = null; // last viewport bounds, for the "in this view" summary
-        // A link to one find (/find/<id>): 'pending' while it loads, 'found', 'gone', or null.
+        // A link to one find (/find/<id>): 'pending' while it loads, 'found', 'gone', 'failed'
+        // (no connection: "try again" opens it), or null.
         // While pending or found, the map stays on the find instead of flying to you.
         this._linkId = typeof window !== 'undefined' ? pinIdFromPath(window.location.pathname) : null;
         this._linkState = this._linkId ? 'pending' : null;
@@ -546,8 +556,8 @@ class Map extends Component {
             }
         } catch (e) { /* network trouble: treat as not found below, without saying it's gone */ }
         if (!pin) {
-            this._linkState = 'gone';
-            this.syncFindUrl(null);
+            this._linkState = gone ? 'gone' : 'failed';
+            if (gone) this.syncFindUrl(null); // otherwise the address stays, to try again
             window.dispatchEvent(new CustomEvent('ffa:notice', {
                 detail: { text: gone ? 'that find was removed.' : 'couldn’t open that find.' },
             }));
@@ -615,10 +625,15 @@ class Map extends Component {
         window.addEventListener('ffa:shelf-select', this.handleShelfSelect);
         window.addEventListener('ffa:shelf-search-area', this.searchThisArea);
         window.addEventListener('ffa:shelf-near-me', this.backToNearMe);
+        window.addEventListener('online', this.handleOnline);
+        window.addEventListener('offline', this.handleOffline);
+        this.publishLoadState();
         this.locateIfAlreadyAllowed();
     }
 
     componentDidUpdate(prevProps, prevState) {
+        if (prevState.loading !== this.state.loading || prevState.failure !== this.state.failure
+            || prevState.online !== this.state.online) this.publishLoadState();
         if (prevState.fruitFilter !== this.state.fruitFilter || prevState.showMyPinsOnly !== this.state.showMyPinsOnly) {
             this.publishPinSummary(this.state.pins);
         }
@@ -643,6 +658,9 @@ class Map extends Component {
         this.cancelRequest('ipLocate');
         this.cancelRequest('initialPins');
         this.cancelRequest('viewportPins');
+        clearTimeout(this._slowTimer);
+        window.removeEventListener('online', this.handleOnline);
+        window.removeEventListener('offline', this.handleOffline);
         window.removeEventListener('ffa:nearest-good-bet', this.handleNearestGoodBet);
         window.removeEventListener('ffa:fly-to', this.handleFlyTo);
         window.removeEventListener('ffa:place-start', this.handlePlaceStart);
@@ -954,7 +972,93 @@ class Map extends Component {
         this.cancelRequest(requestKey);
         const controller = new AbortController();
         this._requestControllers[requestKey] = controller;
+        if (!this._slowTimer) {
+            this._slowTimer = setTimeout(() => this.setState({ slow: true }), SLOW_AFTER_MS);
+        }
         return controller;
+    };
+
+    finishRequest = (requestKey, controller) => {
+        if (this._requestControllers[requestKey] === controller) this._requestControllers[requestKey] = null;
+        // One load often starts the next (your location, then its finds): only the end of
+        // the last one stops the clock.
+        setTimeout(() => {
+            if (Object.values(this._requestControllers).some(Boolean)) return;
+            clearTimeout(this._slowTimer);
+            this._slowTimer = null;
+            if (this.state.slow) this.setState({ slow: false });
+        }, 0);
+    };
+
+    // ── Offline, slow, or finds that don't load ───────────────────────────────
+
+    handleOffline = () => this.setState({ online: false });
+
+    handleOnline = () => {
+        const wasOffline = !this.state.online;
+        this.setState({ online: true });
+        if (wasOffline) window.dispatchEvent(new CustomEvent('ffa:notice', { detail: { text: 'back online.' } }));
+        this.retryLoad();
+    };
+
+    // The sidebar must not say "nothing here" when the truth is "couldn't look".
+    publishLoadState = () => {
+        const { pins, loading, failure, online } = this.state;
+        window.dispatchEvent(new CustomEvent('ffa:load-state', {
+            detail: { loading, trouble: !!failure || (!online && pins.length === 0) },
+        }));
+    };
+
+    // A load worked. The finds around you may still be missing from an earlier failure:
+    // get them too.
+    loadWorked = (what) => {
+        if (what === 'area') this._retryArea = false;
+        else this._retryView = false;
+        this.setState({ failure: null, retrying: false, online: isOnline() }, () => {
+            if (what === 'view' && this._retryArea) this.retryLoad();
+        });
+    };
+
+    loadFailed = (what, error) => {
+        console.warn('[PINS] could not load finds:', error);
+        if (what === 'area') this._retryArea = true;
+        else this._retryView = true;
+        // Keep the finds already on the map.
+        this.setState(prev => ({
+            failure: failureKind(error),
+            online: isOnline(),
+            retrying: false,
+            loading: what === 'area' ? false : prev.loading,
+        }), () => this.publishPinSummary(this.state.pins));
+    };
+
+    retryLoad = () => {
+        // A shared link that couldn't open, if they haven't gone elsewhere since.
+        if (this._linkState === 'failed' && pinIdFromPath(window.location.pathname) === this._linkId) {
+            this._linkState = 'pending';
+            this.openLinkedFind(this._linkId);
+        }
+        if (this._retryArea) {
+            const loc = this.state.userLocation;
+            this._retryArea = false;
+            if (loc && !this.linkHoldsView()) this.fetchPins(true, this.getLocationBounds(loc.lat, loc.lng));
+            else {
+                this.setState({ loading: true });
+                this.requestIpLocation(); // then loads the finds around it
+            }
+        }
+        if (this._retryView && this._viewBounds) {
+            this._retryView = false;
+            this._blockViewportFetchUntil = 0;
+            this.handleViewportChange(this._viewBounds, { fresh: true });
+        }
+    };
+
+    // "try again" always tries something, even when nothing is known to be missing.
+    handleRetry = () => {
+        if (!this._retryArea && !this._retryView) this._retryView = true;
+        this.setState({ retrying: true });
+        this.retryLoad();
     };
 
     // Publishes what is *in the current viewport* (not every pin loaded this session)
@@ -1045,9 +1149,7 @@ class Map extends Component {
             /* network error — fall through */
         } finally {
             this._ipDone = true;
-            if (this._requestControllers.ipLocate === controller) {
-                this._requestControllers.ipLocate = null;
-            }
+            this.finishRequest('ipLocate', controller);
         }
         if (this.linkHoldsView()) return;
         // No IP location: load the area around where the map is (the default centre on
@@ -1100,19 +1202,16 @@ class Map extends Component {
                     timeoutMs: 9000,
                     retries: 2,
                 });
+                if (!response.ok) throw new LoadError(response.status);
                 const data = await response.json();
-                if (bounds && data.success) {
-                    setCache(cacheKey, data.pins);
-                }
-                this.updatePinsState(data.success ? data.pins : [], { loading: false, error: null });
+                if (!data.success) throw new LoadError(response.status);
+                if (bounds) setCache(cacheKey, data.pins);
+                this.updatePinsState(data.pins, { loading: false });
+                this.loadWorked('area');
             } catch (err) {
-                if (!controller.signal.aborted) {
-                    this.updatePinsState([], { loading: false, error: null });
-                }
+                if (!controller.signal.aborted) this.loadFailed('area', err);
             } finally {
-                if (this._requestControllers.initialPins === controller) {
-                    this._requestControllers.initialPins = null;
-                }
+                this.finishRequest('initialPins', controller);
             }
             return;
         }
@@ -1123,7 +1222,8 @@ class Map extends Component {
         if (!forceRefresh) {
             const cachedPins = getCache(cacheKey);
             if (cachedPins) {
-                this.updatePinsState(cachedPins, { loading: false });
+                this._retryArea = false;
+                this.updatePinsState(cachedPins, { loading: false, failure: null, retrying: false });
                 return;
             }
         }
@@ -1164,7 +1264,8 @@ class Map extends Component {
             if (response.status === 304) {
                 const cachedPins = getCache(cacheKey);
                 if (cachedPins) {
-                    this.updatePinsState(cachedPins, { loading: false, error: null });
+                    this.updatePinsState(cachedPins, { loading: false });
+                    this.loadWorked('area');
                     return;
                 }
             }
@@ -1175,54 +1276,28 @@ class Map extends Component {
                 return;
             }
 
-            // Handle auth errors
-            if (response.status === 401 || response.status === 403) {
-                console.error('[PINS] Auth error', response.status, '- re-login required');
-                this.setState({
-                    error: 'Session expired. Please log in again.', 
-                    loading: false,
-                    pins: []
-                });
-                return;
-            }
-
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}`);
-            }
+            if (!response.ok) throw new LoadError(response.status);
 
             const result = await response.json();
+            if (!result.success) throw new LoadError(response.status);
+
+            // Store ETag from response
+            const newEtag = response.headers.get('ETag');
+            if (newEtag) this._etagByCacheKey.set(cacheKey, newEtag);
             
-            if (result.success) {
-                // Store ETag from response
-                const newEtag = response.headers.get('ETag');
-                if (newEtag) this._etagByCacheKey.set(cacheKey, newEtag);
-                
-                // Cache the pins data with bounds-based key
-                setCache(cacheKey, result.pins);
-                
-                this.updatePinsState(result.pins, {
-                    loading: false,
-                    etag: newEtag || null,
-                    error: null
-                });
-            } else {
-                console.error('[PINS] API returned success=false:', result.message);
-                this.setState({ 
-                    error: 'Failed to load pins: ' + result.message, 
-                    loading: false 
-                });
-            }
+            // Cache the pins data with bounds-based key
+            setCache(cacheKey, result.pins);
+            
+            this.updatePinsState(result.pins, {
+                loading: false,
+                etag: newEtag || null,
+            });
+            this.loadWorked('area');
         } catch (error) {
             if (controller.signal.aborted) return;
-            console.error('[PINS] Exception:', error);
-            this.setState({ 
-                error: 'Error loading pins: ' + error.message, 
-                loading: false 
-            });
+            this.loadFailed('area', error);
         } finally {
-            if (this._requestControllers.initialPins === controller) {
-                this._requestControllers.initialPins = null;
-            }
+            this.finishRequest('initialPins', controller);
         }
     };
 
@@ -1266,7 +1341,7 @@ class Map extends Component {
     };
 
     // Handle viewport changes with debouncing — merges new pins into existing set
-    handleViewportChange = (bounds) => {
+    handleViewportChange = (bounds, { fresh = false } = {}) => {
         this._viewBounds = bounds;
         this.publishPinSummary(this.state.pins);
         if (this.debounceTimer) clearTimeout(this.debounceTimer);
@@ -1274,7 +1349,7 @@ class Map extends Component {
             if (Date.now() < this._blockViewportFetchUntil) return;
 
             const cacheKey = buildPinsCacheKey(bounds);
-            const cached = getCache(cacheKey);
+            const cached = fresh ? null : getCache(cacheKey);
             if (cached) {
                 this.setState(prev => ({
                     pins: mergePins(prev.pins, cached)
@@ -1301,21 +1376,17 @@ class Map extends Component {
                     timeoutMs: 10000,
                     retries: 2,
                 });
-                if (!response.ok) {
-                    handleUnauthorized(response);
-                    return;
-                }
+                if (handleUnauthorized(response)) return;
+                if (!response.ok) throw new LoadError(response.status);
                 const result = await response.json();
-                if (result.success) {
-                    setCache(cacheKey, result.pins);
-                    this.setState(prev => ({ pins: mergePins(prev.pins, result.pins) }), () => this.publishPinSummary(this.state.pins));
-                }
+                if (!result.success) throw new LoadError(response.status);
+                setCache(cacheKey, result.pins);
+                this.setState(prev => ({ pins: mergePins(prev.pins, result.pins) }), () => this.publishPinSummary(this.state.pins));
+                this.loadWorked('view');
             } catch (e) {
-                if (controller.signal.aborted) return;
+                if (!controller.signal.aborted) this.loadFailed('view', e);
             } finally {
-                if (this._requestControllers.viewportPins === controller) {
-                    this._requestControllers.viewportPins = null;
-                }
+                this.finishRequest('viewportPins', controller);
             }
         }, 600);
     };
@@ -1358,7 +1429,7 @@ class Map extends Component {
     };
 
     render() {
-        const { pins, loading, error, showMyPinsOnly, zoom, fruitFilter, placing, newSpot } = this.state;
+        const { pins, loading, failure, online, slow, retrying, showMyPinsOnly, zoom, fruitFilter, placing, newSpot } = this.state;
         const adding = !!(placing || newSpot);
         // While a find is being edited, its old marker steps aside for the new spot.
         const hiddenPinId = (placing && placing.pinId) || (newSpot && newSpot.pinId) || null;
@@ -1395,7 +1466,12 @@ class Map extends Component {
         // The shelf only exists on phones and the Jelly; desktop keeps its empty-area card.
         const shelfMode = !currentUsername
             && (typeof window === 'undefined' || window.innerWidth <= MOBILE_MAX);
-        const showEmpty = !adding && !shelfMode && !loading && !error && !showMyPinsOnly && vb && inViewCount === 0 && fruitFilter === 'all';
+        // Only while something is being loaded for the map (not a slow location guess behind it).
+        const note = connectionNote({
+            online, failure, hasFinds: filteredPins.length > 0,
+            slow: slow && (loading || !!this._requestControllers.viewportPins),
+        });
+        const showEmpty = !adding && !shelfMode && !loading && !note && !showMyPinsOnly && vb && inViewCount === 0 && fruitFilter === 'all';
         let emptyHints = [];
         if (showEmpty) {
             const c = this._leafletMap ? this._leafletMap.getCenter() : null;
@@ -1454,11 +1530,6 @@ class Map extends Component {
                                 {loading ? 'loading…' : `${filteredPins.length} pin${filteredPins.length !== 1 ? 's' : ''}`}
                             </div>
                         )}
-                        {error && (
-                            <div className="error-overlay">
-                                {error}
-                            </div>
-                        )}
                         {showEmpty && (
                             <div className="map-empty-card" role="status">
                                 {/* seed mark */}
@@ -1492,7 +1563,7 @@ class Map extends Component {
                                 zIndexOffset={1000}
                             />
                         )}
-                        {!adding && showMyPinsOnly && !loading && filteredPins.length === 0 && (
+                        {!adding && showMyPinsOnly && !loading && !note && filteredPins.length === 0 && (
                             <div className="my-pins-empty">
                                 <strong>no pins yet</strong>
                                 add your first fruit pin using the menu
@@ -1543,6 +1614,8 @@ class Map extends Component {
                             })
                         }
                     </MapContainer>
+                    {!adding && <ConnectionNote note={note} busy={loading || retrying}
+                        onRetry={this.handleRetry} />}
                     {placing && (
                         <div className="place-crosshair" aria-hidden="true"
                             dangerouslySetInnerHTML={{ __html: newFindPinHtml(placing.family) }} />
