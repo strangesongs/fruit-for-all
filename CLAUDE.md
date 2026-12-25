@@ -137,6 +137,7 @@ The approved plan is the "Postgres migration plan" doc (owner approved every rec
 - Kind names are stored as typed (no `escapeHtml` on write); emails and the share page escape their own output (`plainText` + `escapeHtml` also cleans old escaped DynamoDB rows).
 - `scripts/smoke-postgres.mjs`: the real server over HTTP (sign-up → find → box → share page → still good → report → edit → delete). CI runs it after the build; run it against the dev database before risky changes. Refuses URLs containing "prod".
 - `WRITES_PAUSED=true` (`server/utils/writePause.js`): every `/api` write except sign-in answers 503 with the "moving to a new home" line, for maintenance like a database move. The Oct 2026 move itself: `docs/POSTGRES_CUTOVER.md` (history; its scripts are gone).
+- **Backups:** `.github/workflows/backup.yml` runs `scripts/backup-db.sh` nightly: `pg_dump` → test restore → `age` encryption → private R2 bucket `ffa-backups`, 30 days kept (`scripts/backup-retention.mjs`, tested). The repo and its Actions logs are public: never print database output or upload a dump as an artifact. Restoring (`scripts/restore-db.sh`, always into a new database) and setup: `docs/BACKUPS.md`. A new Postgres major or extension on Railway needs `PG_IMAGE` to match.
 - CI turns failed tests into annotations (`tests/reporters/annotate.mjs`), readable through the checks API when the log download isn't reachable.
 - Tests: `tests/server/pgTestDb.js` gives a suite a throwaway schema with migrations applied and `DATABASE_URL` pointed at it (`TEST_MIGRATIONS_DIR` can swap in a PostGIS-free copy on a machine without PostGIS). `tests/server/pgSchema.test.js` runs against `TEST_DATABASE_URL` (CI: a `postgis/postgis` service; locally a throwaway database, never dev or prod) in a schema it drops afterwards, and skips without it.
 
@@ -194,4 +195,4 @@ Fixed on `fix/hotfixes` (keep these true):
 
 ## Docs
 
-`README.md` (setup), `docs/POSTGRES_CUTOVER.md` (the Oct 2026 move, history), `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `CONTRIBUTING.md`, `non-jelly-home-implementation-map.md` (standard-mobile UI history). `.github/copilot-instructions.md` is gitignored (local only). This file is the committed equivalent.
+`README.md` (setup), `docs/POSTGRES_CUTOVER.md` (the Oct 2026 move, history), `docs/BACKUPS.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `CONTRIBUTING.md`, `non-jelly-home-implementation-map.md` (standard-mobile UI history). `.github/copilot-instructions.md` is gitignored (local only). This file is the committed equivalent.
