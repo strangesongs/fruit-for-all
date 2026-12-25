@@ -633,6 +633,55 @@
     }
 }
 
+/* Why we want the location, before the browser asks: same place as the message above */
+.locate-me-why {
+    position: absolute;
+    z-index: 1001;
+    right: 68px;
+    bottom: 90px;
+    width: min(250px, calc(100vw - 80px));
+    box-sizing: border-box;
+    padding: 12px;
+    background: var(--paper);
+    color: var(--text);
+    border: 1px solid var(--text);
+    border-radius: 2px;
+    box-shadow: 4px 4px 0 var(--fig);
+}
+.locate-me-why p {
+    margin: 0 0 10px;
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.4;
+}
+.locate-me-why__actions { display: flex; flex-direction: column; gap: 8px; }
+.btn.locate-me-why__yes {
+    width: auto;
+    min-height: 44px;
+    margin: 0 3px 3px 0; /* room for the persimmon block */
+    font-family: var(--font);
+    font-size: 16px;
+}
+.locate-me-why__no {
+    min-height: 40px;
+    background: transparent;
+    color: var(--text);
+    border: 1.5px solid var(--text);
+    border-radius: 2px;
+    font-family: var(--font);
+    font-size: 15px;
+    cursor: pointer;
+}
+.locate-me-why__no:hover { background: var(--card-hover); }
+@media (max-width: 768px) {
+    .locate-me-why { top: 12px; bottom: auto; }
+}
+@media (max-width: 360px) {
+    .locate-me-why { padding: 9px; }
+    .locate-me-why p { font-size: 14px; margin-bottom: 8px; }
+    body:has(.mobile-panel) .locate-me-why { display: none; }
+}
+
 @keyframes shimmer {
     0%   { left: -100%; }
     100% { left: 200%; }
@@ -1398,7 +1447,8 @@
     pointer-events: none;
     opacity: 0.7;
 }
-.map-area.is-adding .locate-me-btn { display: none; }
+.map-area.is-adding .locate-me-btn,
+.map-area.is-adding .locate-me-why { display: none; }
 
 /* Your own find's popup: edit and delete (delete asks first, in the popup) */
 .pin-popup.pin-entry .pin-actions {
@@ -1449,7 +1499,8 @@
     gap: 12px;
     padding: 6px 16px 0;
 }
-.pin-popup.pin-entry button.entry-link {
+.pin-popup.pin-entry a.entry-link { display: inline-flex; align-items: center; }
+.pin-popup.pin-entry .entry-link {
     background: none;
     border: none;
     box-shadow: none;
@@ -1463,7 +1514,7 @@
     text-underline-offset: 3px;
     cursor: pointer;
 }
-.pin-popup.pin-entry button.entry-link:hover { color: var(--fig); }
+.pin-popup.pin-entry .entry-link:hover { color: var(--fig); }
 .entry-share-note {
     display: block;
     margin: 0 16px;

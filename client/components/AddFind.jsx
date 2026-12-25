@@ -6,7 +6,9 @@ import { containsProfanity } from '../utils/profanity.js';
 import { familyOf, familyLabel, markSvg } from '../utils/fruitFamilies.js';
 import { FRUIT_LIST } from '../utils/fruitList.js';
 import { groupedKinds, searchKinds } from '../utils/kindSearch.js';
-import { isAppleMobile, locateErrorMessage } from '../utils/geolocation.js';
+import {
+    LOCATION_REASONS, isAppleMobile, locateErrorMessage, rememberLocationShared, shouldExplainLocation,
+} from '../utils/geolocation.js';
 import {
     NUDGE_LIMIT_M, describeOffset, formatFeet, nearbySameKind, saveErrorMessage,
 } from '../utils/findPlacement.js';
@@ -83,7 +85,7 @@ export default class AddFind extends React.Component {
         window.addEventListener('ffa:place-move', this.handlePlaceMove);
         document.addEventListener('keydown', this.handleKeyDown);
         if (this.isEdit) this.showSpot(true);
-        else this.locate();
+        else this.startLocating();
     }
 
     componentWillUnmount() {
@@ -156,6 +158,16 @@ export default class AddFind extends React.Component {
 
     // ── location ───────────────────────────────────────────────────────────
 
+    // The first time, say why before the browser asks.
+    startLocating = async () => {
+        if (typeof navigator !== 'undefined' && navigator.geolocation
+            && await shouldExplainLocation(navigator, window.localStorage)) {
+            if (!this._unmounted) this.setState({ step: 'why' });
+            return;
+        }
+        if (!this._unmounted) this.locate();
+    };
+
     locate = () => {
         if (typeof navigator === 'undefined' || !navigator.geolocation) {
             this.setState({ step: 'nolocation', locError: 'this browser can’t share your location, so finds can’t be added from it.' });
@@ -165,12 +177,14 @@ export default class AddFind extends React.Component {
         navigator.geolocation.getCurrentPosition(
             (pos) => {
                 if (this._unmounted) return;
+                rememberLocationShared(window.localStorage, true);
                 const origin = { lat: pos.coords.latitude, lng: pos.coords.longitude };
                 try { sessionStorage.setItem('ffa_last_location', JSON.stringify(origin)); } catch (e) { /* private mode */ }
                 this.setState({ origin }, () => this.startPlacing(origin));
             },
             (err) => {
                 if (this._unmounted) return;
+                if (err && err.code === 1) rememberLocationShared(window.localStorage, false);
                 const apple = isAppleMobile(navigator.userAgent, navigator.maxTouchPoints || 0);
                 this.setState({ step: 'nolocation', locError: locateErrorMessage(err && err.code, { apple }) });
             },
@@ -269,6 +283,19 @@ export default class AddFind extends React.Component {
                 <h2 className="add-find-title" tabIndex={-1} ref={this.headRef}>{title}</h2>
                 {sub && <p className="add-find-sub">{sub}</p>}
                 <div className="add-find-rules" aria-hidden="true"><span /><span /></div>
+            </div>
+        );
+    }
+
+    renderWhy() {
+        return (
+            <div className="add-find-card" role="dialog" aria-modal="false" aria-label="add a find" ref={this.sheetRef}>
+                {this.renderHead('add a find', null)}
+                <p className="add-find-aside">{LOCATION_REASONS.add}</p>
+                <div className="add-find-actions">
+                    <button type="button" className="btn add-find-primary" onClick={this.locate}>use my location</button>
+                    <button type="button" className="add-find-outline" onClick={this.cancel}>not now</button>
+                </div>
             </div>
         );
     }
@@ -502,7 +529,8 @@ export default class AddFind extends React.Component {
     render() {
         const { step } = this.state;
         let card;
-        if (step === 'locating') card = this.renderLocating();
+        if (step === 'why') card = this.renderWhy();
+        else if (step === 'locating') card = this.renderLocating();
         else if (step === 'nolocation') card = this.renderNoLocation();
         else if (step === 'placing') card = this.renderPlacing();
         else if (step === 'kinds') card = this.renderKinds();

@@ -12,7 +12,10 @@ import { ripenessOf, buildViewSummary, lookForHints, MONTH_NAMES, distanceMiles 
 import { areaFromYou, buildShelf, SEARCH_AREA_MI } from './utils/seasonShelf.js';
 import { detectZoneFallback } from './utils/zoneFallback.js';
 import { popupPanDelta } from './utils/popupFit.js';
-import { LOCATE_OPTIONS, isAppleMobile, locateErrorMessage, parseLastLocation } from './utils/geolocation.js';
+import {
+    LOCATE_OPTIONS, LOCATION_REASONS, isAppleMobile, locateErrorMessage, parseLastLocation,
+    rememberLocationShared, shouldExplainLocation,
+} from './utils/geolocation.js';
 import { clampToRange, distanceMeters } from './utils/findPlacement.js';
 import { pinIdFromPath, findPath, findSummary } from './utils/findLinks.js';
 import L from 'leaflet';
@@ -199,9 +202,14 @@ function MapFlyTo({ target, hold }) {
 
 // Re-center button — asks for the precise location and flies there. If that fails it
 // says why (it used to fail silently, which on iPhone looked like a dead button) and
-// falls back to the last known location.
+// falls back to the last known location. The first time, a small card says why before
+// the browser asks.
 function LocateMeButton({ onLocate, onPreciseLocation, fallbackLocation }) {
+    const map = useMap();
     const ref = React.useRef(null);
+    const [asking, setAsking] = React.useState(false);
+    const whyRef = React.useRef(null);
+    const yesRef = React.useRef(null);
     const [finding, setFinding] = React.useState(false);
     const [message, setMessage] = React.useState('');
     const msgTimer = React.useRef(null);
@@ -215,6 +223,20 @@ function LocateMeButton({ onLocate, onPreciseLocation, fallbackLocation }) {
         }
         return () => clearTimeout(msgTimer.current);
     }, []);
+
+    // The "why" card: taps stay off the map, focus goes to its button, and opening a
+    // find puts it away (on phones the popup needs the room).
+    React.useEffect(() => {
+        if (!asking) return undefined;
+        if (whyRef.current) {
+            L.DomEvent.disableClickPropagation(whyRef.current);
+            L.DomEvent.disableScrollPropagation(whyRef.current);
+        }
+        if (yesRef.current) yesRef.current.focus({ preventScroll: true });
+        const close = () => setAsking(false);
+        map.on('popupopen', close);
+        return () => { map.off('popupopen', close); };
+    }, [asking]);
 
     // The season shelf's "use my location" link asks this button to locate.
     const locateRef = React.useRef(null);
@@ -232,20 +254,40 @@ function LocateMeButton({ onLocate, onPreciseLocation, fallbackLocation }) {
         if (text) msgTimer.current = setTimeout(() => setMessage(''), 9000);
     };
 
+    const requestLocate = async () => {
+        if (finding) return;
+        if (asking) { setAsking(false); return; }
+        if (await shouldExplainLocation(navigator, window.localStorage)) {
+            showMessage('');
+            map.closePopup();
+            setAsking(true);
+        } else {
+            locate();
+        }
+    };
+
+    const dismissWhy = () => {
+        setAsking(false);
+        if (ref.current) ref.current.focus({ preventScroll: true });
+    };
+
     const locate = () => {
         if (finding) return;
+        setAsking(false);
         if (onLocate) onLocate();
         setFinding(true);
         showMessage('');
         navigator.geolocation.getCurrentPosition(
             (pos) => {
                 setFinding(false);
+                rememberLocationShared(window.localStorage, true);
                 const loc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
                 try { sessionStorage.setItem('ffa_last_location', JSON.stringify(loc)); } catch (e) {}
                 if (onPreciseLocation) onPreciseLocation(loc, true);
             },
             (err) => {
                 setFinding(false);
+                if (err && err.code === 1) rememberLocationShared(window.localStorage, false);
                 let last = null;
                 try { last = parseLastLocation(sessionStorage.getItem('ffa_last_location')); } catch (e) {}
                 const fallback = last || fallbackLocation || null;
@@ -259,14 +301,15 @@ function LocateMeButton({ onLocate, onPreciseLocation, fallbackLocation }) {
             LOCATE_OPTIONS
         );
     };
-    locateRef.current = locate;
+    locateRef.current = requestLocate;
 
     return (
+        <>
         <div ref={ref} className={`locate-me-btn${finding ? ' locate-me-btn--finding' : ''}`}
             title="go to my location" aria-label="go to my location"
             role="button" tabIndex={0} aria-busy={finding}
-            onClick={locate}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); locate(); } }}
+            onClick={requestLocate}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); requestLocate(); } }}
         >
             {message && (
                 <div className="locate-me-msg" role="status"
@@ -280,6 +323,18 @@ function LocateMeButton({ onLocate, onPreciseLocation, fallbackLocation }) {
                 <circle cx="12" cy="12" r="8" strokeOpacity="0.3"/>
             </svg>
         </div>
+        {asking && (
+            <div ref={whyRef} className="locate-me-why" role="dialog" aria-label="use your location"
+                aria-describedby="locate-me-why-text"
+                onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); dismissWhy(); } }}>
+                <p id="locate-me-why-text">{LOCATION_REASONS.near}</p>
+                <div className="locate-me-why__actions">
+                    <button type="button" className="btn locate-me-why__yes" ref={yesRef} onClick={locate}>use my location</button>
+                    <button type="button" className="locate-me-why__no" onClick={dismissWhy}>not now</button>
+                </div>
+            </div>
+        )}
+        </>
     );
 }
 

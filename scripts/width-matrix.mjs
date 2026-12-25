@@ -16,6 +16,9 @@
 //     viewport and above the bottom bar, no map control sits on it, and its × is
 //     the element under a tap,
 //   - signed in, "add a find": the form's card is inside the viewport,
+//   - location not decided yet: locate-me and "add a find" say why first (card on
+//     screen, buttons tappable, the browser not asked until "use my location"), once,
+//   - on an iPhone, a find's directions go to Apple Maps, with Google Maps beside them,
 //   - the Jelly's panel (signed out and in): on screen, or scrollable to its last row,
 //   - phones, the almanac (shelf and signed-in tab): on screen, columns not cut off,
 //   - your own find, "delete": the question's buttons are on the card and tappable,
@@ -48,6 +51,8 @@ export const SIZES = [
   { name: 'desktop', width: 1280, height: 800, signedOut: '.sidebar', signedIn: '.sidebar.sidebar--authenticated' },
 ];
 
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1';
+
 // A blank 1×1 PNG for every map tile: no network, nothing to wait for, no load errors.
 const BLANK_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
@@ -78,7 +83,7 @@ function startPreview() {
   });
 }
 
-async function newPage(browser, size) {
+async function newPage(browser, size, options = {}) {
   const phone = size.width <= 768;
   const context = await browser.newContext({
     viewport: { width: size.width, height: size.height },
@@ -88,6 +93,7 @@ async function newPage(browser, size) {
     hasTouch: phone,
     deviceScaleFactor: 1,
     serviceWorkers: 'block',   // the preview server has none (it answers /sw.js with 404)
+    ...options,
   });
   const page = await context.newPage();
   const errors = [];
@@ -348,7 +354,64 @@ async function runSize(browser, size) {
     await context.close();
   }
 
-  // 5. The command center.
+  // 5. Before the browser asks for location: why we want it. Permission is granted
+  // underneath, but reported as "prompt", which is what Safari says on every load.
+  // An iPhone's user agent, for the directions links.
+  {
+    const phone = size.width <= 768;
+    const { context, page, errors } = await newPage(browser, size, phone ? { userAgent: IPHONE_UA } : {});
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'permissions', { value: { query: async () => ({ state: 'prompt' }) } });
+      window.__asked = 0;
+      const real = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
+      navigator.geolocation.getCurrentPosition = (...a) => { window.__asked++; real(...a); };
+    });
+    const asked = () => page.evaluate(() => window.__asked);
+    const why = async (w, card, yes, no, step) => {
+      await page.waitForSelector(yes, { timeout: 5000 }).catch(() => {});
+      const m = await measure(page, [card]);
+      inside(w, 'the "why" card', m.boxes[card], m);
+      noOverflow(w, m);
+      check(w, await asked() === 0, 'the browser was asked before the reason was answered');
+      for (const b of [yes, no]) check(w, await tappable(page, b), `${b} is cut off or covered`);
+      await shot(page, size, step);
+    };
+
+    const w1 = `${tag} location reason`;
+    await page.goto(BASE + '/');
+    await signIn(page, 'widths');
+    await page.waitForSelector(size.signedIn, { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('ffa:add-find')));
+    await why(`${w1}, add a find`, '.add-find-card', '.add-find-primary', '.add-find-outline', 'why-add-find');
+    await tap(page, w1, '.add-find-outline');
+    await tap(page, w1, '.locate-me-btn');
+    await why(`${w1}, locate-me`, '.locate-me-why', '.locate-me-why__yes', '.locate-me-why__no', 'why-locate');
+    await tap(page, w1, '.locate-me-why__no');
+    check(w1, !(await page.$('.locate-me-why')) && await asked() === 0, '"not now" should close the card and ask nothing');
+    await tap(page, w1, '.locate-me-btn');
+    await tap(page, w1, '.locate-me-why__yes');
+    check(w1, !(await page.$('.locate-me-why')) && await asked() === 1, '"use my location" should ask the browser once');
+    await page.waitForTimeout(1500);
+    await tap(page, w1, '.locate-me-btn');
+    check(w1, !(await page.$('.locate-me-why')) && await asked() === 2, 'the reason should not show again once location was shared');
+
+    const w3 = `${tag} directions`;
+    await page.goto(`${BASE}/find/${await firstFindId(page)}`);
+    await page.waitForSelector('.entry-directions', { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(2000);
+    const links = await page.evaluate(() => [...document.querySelectorAll('a.entry-directions, a.entry-link')].map((a) => a.hostname));
+    const want = phone ? 'maps.apple.com,www.google.com' : 'www.google.com';
+    check(w3, links.join() === want, `expected ${want}, got ${links.join() || 'none'}`);
+    const dm = await measure(page, ['.leaflet-popup-content-wrapper']);
+    inside(w3, 'popup card', dm.boxes['.leaflet-popup-content-wrapper'], dm, { bottomInset: size.width <= 360 ? 0 : dm.chrome });
+    noOverflow(w3, dm);
+    await shot(page, size, 'directions');
+    noErrors(w1, errors);
+    await context.close();
+  }
+
+  // 6. The command center.
   {
     const { context, page, errors } = await newPage(browser, size);
     const where = `${tag} /admin`;
